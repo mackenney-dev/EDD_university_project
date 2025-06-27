@@ -1,0 +1,5 @@
+ID,Marca,Modelo,Año,Color,Precio,Cilindrada,Manubrio,Disponible
+7,Yamaha,MT-07,2022,Azul,7500.0,689,Deportivo,False
+8,Honda,CBR600RR,2021,Rojo,9500.0,599,Deportivo,False
+9,Kawasaki,Ninja 300,2020,Verde,5500.0,296,Deportivo,False
+10,Suzuki,GSX-R750,2019,Negro,8500.0,750,Deportivo,False
