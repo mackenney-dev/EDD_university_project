@@ -311,7 +311,7 @@ class ChileAutosApp(tk.Tk):
                                         font=(self.font_family, 12), foreground=self.gray_text)
         self.lbl_search_info.pack(pady=(20,10))
 
-        # Marco de resultados con tarjetas de vehículos desplazables
+        # Marco de resultados com tarjetas de vehículos desplazables
         self.search_results_frame = ttk.Frame(search_frame, style="TFrame")
         self.search_results_frame.pack(fill="both", expand=True)
 
@@ -693,7 +693,7 @@ class ChileAutosApp(tk.Tk):
                 # Crear lista scrollable de clientes
                 canvas = tk.Canvas(clients_frame, background=self.bg_color, highlightthickness=0)
                 scrollbar = ttk.Scrollbar(clients_frame, orient="vertical", command=canvas.yview)
-                scrollable_frame = ttk.Frame(canvas)
+                scrollable_frame = ttk.Frame(canvas, style="TFrame")
                 
                 scrollable_frame.bind(
                     "<Configure>",
@@ -854,6 +854,10 @@ class ChileAutosApp(tk.Tk):
                                 command=lambda: [login_window.destroy(), self.show_cliente_login()])
         btn_cliente.pack(fill="x", padx=32, pady=8)
 
+        btn_cliente_register = ttk.Button(login_window, text="📋 Registrarse como Cliente", style="Button.TButton",
+                                         command=lambda: [login_window.destroy(), self.show_cliente_register()])
+        btn_cliente_register.pack(fill="x", padx=32, pady=8)
+
         btn_empleado = ttk.Button(login_window, text="👨‍💼 Ingresar como Empleado", style="Button.TButton",
                                  command=lambda: [login_window.destroy(), self.show_empleado_login()])
         btn_empleado.pack(fill="x", padx=32, pady=8)
@@ -907,6 +911,89 @@ class ChileAutosApp(tk.Tk):
         btn_back = ttk.Button(frame, text="← Volver", style="Button.TButton", 
                              command=lambda: [self.clear_content(), self.show_landing_page()])
         btn_back.grid(row=7, column=0, columnspan=2, sticky='ew')
+
+    def show_cliente_register(self):
+        """Mostrar formulario de registro para cliente"""
+        self.clear_content()
+        
+        frame = ttk.Frame(self.content_frame, padding=24, style='TFrame')
+        frame.pack(pady=40, padx=360, fill='x')
+
+        ttk.Label(frame, text="🔐 Registro Cliente", font=(self.font_family, 18, "bold"), 
+                 foreground=self.text_color).grid(row=0, column=0, columnspan=2, pady=(0, 20))
+
+        ttk.Label(frame, text="ID Cliente:", font=(self.font_family, 12)).grid(row=1, column=0, sticky='w', pady=8)
+        self.ent_cliente_id = ttk.Entry(frame, font=(self.font_family, 12))
+        self.ent_cliente_id.grid(row=1, column=1, sticky='ew')
+
+        ttk.Label(frame, text="Nombre:", font=(self.font_family, 12)).grid(row=2, column=0, sticky='w', pady=8)
+        self.ent_cliente_nombre = ttk.Entry(frame, font=(self.font_family, 12))
+        self.ent_cliente_nombre.grid(row=2, column=1, sticky='ew')
+
+        ttk.Label(frame, text="Apellido:", font=(self.font_family, 12)).grid(row=3, column=0, sticky='w', pady=8)
+        self.ent_cliente_apellido = ttk.Entry(frame, font=(self.font_family, 12))
+        self.ent_cliente_apellido.grid(row=3, column=1, sticky='ew')
+
+        ttk.Label(frame, text="Contraseña:", font=(self.font_family, 12)).grid(row=4, column=0, sticky='w', pady=8)
+        self.ent_cliente_password = ttk.Entry(frame, font=(self.font_family, 12), show="*")
+        self.ent_cliente_password.grid(row=4, column=1, sticky='ew')
+
+        frame.columnconfigure(1, weight=1)
+
+        btn_register = ttk.Button(frame, text="Registrar", style="Button.TButton", 
+                                  command=self.register_cliente)
+        btn_register.grid(row=5, column=0, columnspan=2, sticky='ew', pady=20)
+
+        btn_back = ttk.Button(frame, text="← Volver", style="Button.TButton", 
+                             command=lambda: [self.clear_content(), self.show_landing_page()])
+        btn_back.grid(row=6, column=0, columnspan=2, sticky='ew')
+
+    def register_cliente(self):
+        """Registrar un nuevo cliente"""
+        cliente_id = self.ent_cliente_id.get().strip()
+        nombre = self.ent_cliente_nombre.get().strip()
+        apellido = self.ent_cliente_apellido.get().strip()
+        password = self.ent_cliente_password.get().strip()
+
+        if not (cliente_id and nombre and apellido and password):
+            messagebox.showerror("Error", "Todos los campos son obligatorios.")
+            return
+
+        try:
+            # Crear diccionario con los datos del nuevo cliente
+            new_cliente = {
+                'ID': [int(cliente_id)],
+                'Nombre': [nombre],
+                'Apellido': [apellido],
+                'Clave': [self.hash_password(password)],
+                'Balance': [0.0]  # Balance inicial
+            }
+            
+            # Cargar clientes existentes
+            df_clientes = pd.read_csv(self.csv_files['clientes_auth'])
+            
+            # Verificar si el ID ya existe
+            if int(cliente_id) in df_clientes['ID'].values:
+                messagebox.showerror("Error", "Ya existe un cliente con ese ID.")
+                return
+            
+            # Crear DataFrame del nuevo cliente
+            df_new = pd.DataFrame(new_cliente)
+            
+            # Concatenar con clientes existentes (reemplazo de append())
+            df_clientes = pd.concat([df_clientes, df_new], ignore_index=True)
+            
+            # Guardar en CSV
+            df_clientes.to_csv(self.csv_files['clientes_auth'], index=False)
+            
+            messagebox.showinfo("Éxito", "Cliente registrado exitosamente.")
+            self.clear_content()
+            self.show_landing_page()
+            
+        except ValueError:
+            messagebox.showerror("Error", "El ID debe ser un número entero.")
+        except Exception as e:
+            messagebox.showerror("Error", f"Error al registrar cliente: {str(e)}")
 
     def validate_cliente(self):
         """Validar credenciales de cliente"""
@@ -1238,7 +1325,7 @@ class ChileAutosApp(tk.Tk):
                                font=(self.font_family, 28, "bold"), foreground=self.text_color)
         welcome_lbl.pack(pady=(0,30))
 
-        # Crear grid de botones
+        # Crear grid 2x2
         buttons_frame = ttk.Frame(container, style="TFrame")
         buttons_frame.pack(fill="both", expand=True)
 
@@ -1462,77 +1549,35 @@ class ChileAutosApp(tk.Tk):
             ttk.Label(summary_frame, text=f"Total gastado: ${total_gastado:,.2f}", 
                      font=(self.font_family, 12, "bold"), foreground=self.accent_color).pack()
             
-            # Lista de compras
-            purchases_frame = ttk.Frame(main_container, style="TFrame")
-            purchases_frame.pack(fill="both", expand=True)
-            
-            # Crear área scrollable
-            canvas = tk.Canvas(purchases_frame, background=self.bg_color, highlightthickness=0)
-            scrollbar = ttk.Scrollbar(purchases_frame, orient="vertical", command=canvas.yview)
-            scrollable_frame = ttk.Frame(canvas, style="TFrame")
-            
-            scrollable_frame.bind(
-                "<Configure>",
-                lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-            )
-            canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
-            canvas.configure(yscrollcommand=scrollbar.set)
-            
-            canvas.pack(side="left", fill="both", expand=True)
+            # Tabla de compras
+            table_frame = ttk.Frame(main_container)
+            table_frame.pack(fill="both", expand=True)
+            columns = ("Fecha", "Tipo", "ID_Vehiculo", "Tipo_Vehiculo", "Monto", "Comision_Empleado")
+            tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=12)
+            for col in columns:
+                tree.heading(col, text=col)
+                tree.column(col, width=120, anchor="center")
+            for _, row in mis_compras.iterrows():
+                tree.insert("", "end", values=(
+                    row['Fecha'],
+                    row['Tipo'],
+                    row['ID_Vehiculo'],
+                    row['Tipo_Vehiculo'],
+                    f"${row['Monto']:.2f}",
+                    f"${row['Comision_Empleado']:.2f}"
+                ))
+            scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=tree.yview)
+            tree.configure(yscrollcommand=scrollbar.set)
+            tree.pack(side="left", fill="both", expand=True)
             scrollbar.pack(side="right", fill="y")
-            
-            # Mostrar cada compra
-            for _, compra in mis_compras.iterrows():
-                self.create_purchase_card(scrollable_frame, compra)
-                
         except FileNotFoundError:
             no_data_lbl = ttk.Label(main_container, 
                                    text="No hay datos de transacciones disponibles.",
                                    font=(self.font_family, 16), foreground=self.gray_text)
             no_data_lbl.pack(pady=50)
+        except Exception as e:
+            messagebox.showerror("Error", f"Error al cargar historial: {e}")
 
-    def create_purchase_card(self, parent, compra):
-        """Crear tarjeta de compra individual"""
-        card = ttk.Frame(parent, style="TFrame", padding=15, relief="raised", borderwidth=2)
-        card.pack(fill="x", pady=10, padx=10)
-        
-        # Header de la tarjeta
-        header_frame = ttk.Frame(card, style="TFrame")
-        header_frame.pack(fill="x", pady=(0, 10))
-        
-        ttk.Label(header_frame, text=f"🧾 Compra #{int(compra['ID_Transaccion'])}", 
-                 font=(self.font_family, 14, "bold"), foreground=self.text_color).pack(side="left")
-        
-        ttk.Label(header_frame, text=compra['Fecha'], 
-                 font=(self.font_family, 12), foreground=self.gray_text).pack(side="right")
-        
-        # Información del vehículo
-        info_frame = ttk.Frame(card, style="TFrame")
-        info_frame.pack(fill="x", pady=10)
-        
-        # Buscar información del vehículo
-        vehicle_info = self.get_vehicle_info(compra['ID_Vehiculo'], compra['Tipo_Vehiculo'])
-        
-        ttk.Label(info_frame, text=f"Vehículo: {vehicle_info}", 
-                 font=(self.font_family, 12)).pack(side="left")
-        
-        ttk.Label(info_frame, text=f"Precio: ${compra['Monto']:,.2f}", 
-                 font=(self.font_family, 12, "bold"), foreground=self.accent_color).pack(side="right")
-
-    def get_vehicle_info(self, vehicle_id, vehicle_type):
-        """Obtener información básica del vehículo"""
-        try:
-            df = pd.read_csv(self.csv_files[vehicle_type])
-            vehicle = df[df['ID'] == vehicle_id]
-            if not vehicle.empty:
-                row = vehicle.iloc[0]
-                return f"{row['Marca']} {row['Modelo']} ({row['Año']})"
-            else:
-                return f"Vehículo ID {vehicle_id} (Información no disponible)"
-        except:
-            return f"Vehículo ID {vehicle_id} (Error al cargar información)"
-
-    # Métodos para empleado
     def show_vehicle_type_selection_empleado(self):
         """Mostrar selección de tipo de vehículo para empleados (para vender)"""
         selection_window = tk.Toplevel(self)
@@ -1578,6 +1623,7 @@ class ChileAutosApp(tk.Tk):
         original_user_type = self.user_type
         self.user_type = "empleado"  # Temporalmente para mostrar botones correctos
         self.show_vehicle_catalog(vehicle_type)
+        self.user_type = original_user_type  # Restaurar tipo de usuario original
 
     def show_clients_list(self):
         """Mostrar lista de clientes registrados"""
@@ -1649,7 +1695,7 @@ class ChileAutosApp(tk.Tk):
             
             total_clientes = len(df_clientes)
             balance_total = df_clientes['Balance'].sum()
-            balance_promedio = df_clientes['Balance'].mean()
+            balance_promedio = df_clientes['Balance'].mean();
             
             info_text = f"📊 Total clientes: {total_clientes} | Balance total: ${balance_total:,.2f} | Promedio: ${balance_promedio:,.2f}"
             ttk.Label(info_frame, text=info_text, font=(self.font_family, 12)).pack()
@@ -1832,10 +1878,6 @@ class ChileAutosApp(tk.Tk):
         self.cliente_mode = False
         self.show_landing_page()
 
-    def show_purchase_history(self):
-        """Mostrar historial de compras del cliente"""
-        messagebox.showinfo("Historial de Compras", "Funcionalidad en desarrollo.")
-
     def show_inventory_management(self):
         """Mostrar gestión de inventario para empleados"""
         messagebox.showinfo("Gestión de Inventario", "Funcionalidad en desarrollo.")
@@ -1844,7 +1886,93 @@ class ChileAutosApp(tk.Tk):
         """Mostrar reporte de ventas para empleados"""
         messagebox.showinfo("Reporte de Ventas", "Funcionalidad en desarrollo.")
 
+    def show_cliente_panel(self, cliente_id):
+        self.clear_content()
+        
+        frame = ttk.Frame(self.content_frame, padding=24)
+        frame.pack(pady=20)
 
+        ttk.Label(frame, text="👤 Panel del Cliente", font=(self.font_family, 24, "bold"), 
+                 foreground=self.text_color).pack(pady=(0, 20))
+
+        # Botón para buscar y comprar vehículos
+        ttk.Button(frame, text="🚗 Buscar y Comprar Vehículos", style="Button.TButton",
+                   command=self.show_vehicle_type_selection_cliente).pack(fill="x", pady=10)
+
+        # Botón para ver historial de compras
+        ttk.Button(frame, text="📜 Mi Historial de Compras", 
+                   command=self.show_purchase_history).pack(fill="x", pady=10)
+
+        # Botón para ver historial de transacciones
+        ttk.Button(frame, text="📋 Mi Historial de Transacciones", 
+                   command=lambda: self.show_historial_transacciones(cliente_id)).pack(pady=10)
+
+        # Mostrar balance actual
+        balance_frame = ttk.Frame(frame, style="TFrame", padding=10, relief="sunken")
+        balance_frame.pack(fill="x", pady=15)
+
+        ttk.Label(balance_frame, text="💰 Balance Actual:", 
+                 font=(self.font_family, 14, "bold")).pack(anchor="w")
+        ttk.Label(balance_frame, text=f"${self.current_user['balance']:,.2f}", 
+                 font=(self.font_family, 18, "bold"), foreground=self.accent_color).pack(anchor="w")
+
+        # Botón de cerrar sesión
+        ttk.Button(frame, text="Cerrar Sesión", style="Button.TButton",
+                   command=self.logout).pack(pady=10)
+
+    def show_historial_transacciones(self, cliente_id):
+        """Muestra el historial de transacciones del cliente"""
+        self.clear_content()
+        
+        try:
+            # Cargar CSV de transacciones
+            df_transacciones = pd.read_csv(self.csv_files['transacciones'])
+            
+            # Filtrar solo las transacciones del cliente actual
+            df_historico = df_transacciones[df_transacciones['ID_Cliente'] == cliente_id]
+            
+            if df_historico.empty:
+                messagebox.showinfo("Info", "No hay transacciones registradas.")
+                self.show_cliente_panel(cliente_id)
+                return
+            
+            # Crear Treeview para mostrar los datos
+            frame = ttk.Frame(self.content_frame)
+            frame.pack(fill="both", expand=True, padx=20, pady=20)
+            
+            columns = ("Fecha", "Tipo", "ID_Vehiculo", "Tipo_Vehiculo", "Monto", "Comision_Empleado")
+            tree = ttk.Treeview(frame, columns=columns, show="headings")
+            
+            # Configurar columnas
+            for col in columns:
+                tree.heading(col, text=col)
+                tree.column(col, width=150, anchor="center")
+            
+            # Insertar datos
+            for _, row in df_historico.iterrows():
+                tree.insert("", "end", values=(
+                    row['Fecha'],
+                    row['Tipo'],
+                    row['ID_Vehiculo'],
+                    row['Tipo_Vehiculo'],
+                    f"${row['Monto']:.2f}",
+                    f"${row['Comision_Empleado']:.2f}"
+                ))
+            
+            scrollbar = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
+            tree.configure(yscrollcommand=scrollbar.set)
+            
+            tree.pack(side="left", fill="both", expand=True)
+            scrollbar.pack(side="right", fill="y")
+            
+            # Botón para volver atrás
+            ttk.Button(self.content_frame, text="⬅ Volver", 
+                      command=lambda: self.show_cliente_panel(cliente_id)).pack(pady=10)
+        
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo cargar el historial: {str(e)}")
+            self.show_cliente_panel(cliente_id)
+        
 
 
 def populate_demo_inventario(inventario):
