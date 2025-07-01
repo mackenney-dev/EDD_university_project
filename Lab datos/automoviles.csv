@@ -1,7 +1,0 @@
-ID,Marca,Modelo,Año,Color,Precio,Puertas,Combustible,Disponible
-1,Toyota,Corolla,2020,Blanco,15000.0,4,Gasolina,False
-2,Honda,Civic,2019,Negro,17000.0,4,Gasolina,True
-3,Ford,Focus,2018,Gris,13000.0,4,Diesel,True
-4,Chevrolet,Cruze,2021,Rojo,18000.0,4,Gasolina,True
-5,Nissan,Sentra,2020,Azul,16000.0,4,Gasolina,True
-6,Hyundai,Elantra,2022,Plata,19000.0,4,Híbrido,True

@@ -1,0 +1,8 @@
+apellido,cargo,comision_total,direccion,email,fecha_registro,id_persona,nivel_acceso,nombre,telefono,tipo_usuario
+Pérez,,,Av. Providencia 123,juan.perez@email.com,2025-07-08 19:29:21,1001,,Juan,+56912345678,cliente
+González,,,Av. Las Condes 456,maria.gonzalez@email.com,2025-07-08 19:29:21,1002,,María,+56987654321,cliente
+Rodríguez,,,Av. Vitacura 789,carlos.rodriguez@email.com,2025-07-08 19:29:21,1003,,Carlos,+56911223344,cliente
+Martínez,Vendedor Senior,0.0,,ana.martinez@chileautos.cl,2025-07-08 19:29:21,2001,,Ana,+56999887766,empleado
+Fernández,Vendedor,0.0,,luis.fernandez@chileautos.cl,2025-07-08 19:29:21,2002,,Luis,+56988776655,empleado
+Silva,Vendedor,0.0,,patricia.silva@chileautos.cl,2025-07-08 19:29:21,2003,,Patricia,+56977665544,empleado
+Mendoza,,,,roberto.mendoza@chileautos.cl,2025-07-08 19:29:21,3001,completo,Roberto,+56966554433,administrador

@@ -1,7 +1,0 @@
-ID_Transaccion,Fecha,Tipo,ID_Vehiculo,Tipo_Vehiculo,ID_Cliente,ID_Empleado,Monto,Comision_Empleado
-1,2025-06-22 18:36:26,compra,1,automoviles,1001,,15000.0,0.0
-2,2025-06-22 18:36:52,venta,8,motocicletas,1003,2001.0,9500.0,475.0
-3,2025-06-22 18:43:39,venta,11,camiones,1002,2002.0,45000.0,2250.0
-4,2025-06-22 18:44:05,venta,9,motocicletas,1003,2002.0,5500.0,275.0
-5,2025-06-22 18:44:14,venta,7,motocicletas,1001,2002.0,7500.0,375.0
-6,2025-06-22 18:44:22,venta,10,motocicletas,1003,2002.0,8500.0,425.0
