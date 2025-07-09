@@ -367,8 +367,7 @@ class Cliente(Persona):
         data = super().to_dict()
         data['direccion'] = self._direccion
         data['balance'] = self._balance
-        # Convertir preferencias a string para evitar problemas con Parquet
-        data['preferencias'] = str(self._preferencias) if self._preferencias else '{}'
+        data['preferencias'] = self._preferencias
         return data
     
     @classmethod

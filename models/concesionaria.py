@@ -2,7 +2,7 @@
 Clase principal Concesionaria que orquesta toda la lógica de negocio
 """
 
-from typing import List, Dict, Optional, Union
+from typing import List, Dict, Optional
 from datetime import datetime
 import uuid
 
@@ -15,9 +15,9 @@ class Concesionaria:
     
     def __init__(self):
         """Inicializa la concesionaria"""
-        self.clientes: Dict[Union[str, int], Cliente] = {}
-        self.empleados: Dict[Union[str, int], Empleado] = {}
-        self.administradores: Dict[Union[str, int], Administrador] = {}
+        self.clientes: Dict[str, Cliente] = {}
+        self.empleados: Dict[str, Empleado] = {}
+        self.administradores: Dict[str, Administrador] = {}
         self.vehiculos: Dict[str, Vehiculo] = {}
         self.transacciones: List[Transaccion] = []
         self.usuario_actual = None
@@ -72,37 +72,13 @@ class Concesionaria:
     # Métodos de autenticación
     def autenticar_usuario(self, id_usuario: str) -> Optional[object]:
         """Autentica un usuario por ID y retorna el objeto correspondiente"""
-        # Intentar con string primero
+        # Detectar tipo de usuario por ID
         if id_usuario.startswith('1'):
-            usuario = self.clientes.get(id_usuario)
-            if usuario:
-                return usuario
-            # Si no encuentra, intentar con entero
-            try:
-                id_int = int(id_usuario)
-                return self.clientes.get(id_int)
-            except ValueError:
-                pass
+            return self.clientes.get(id_usuario)
         elif id_usuario.startswith('2'):
-            usuario = self.empleados.get(id_usuario)
-            if usuario:
-                return usuario
-            # Si no encuentra, intentar con entero
-            try:
-                id_int = int(id_usuario)
-                return self.empleados.get(id_int)
-            except ValueError:
-                pass
+            return self.empleados.get(id_usuario)
         elif id_usuario.startswith('3'):
-            usuario = self.administradores.get(id_usuario)
-            if usuario:
-                return usuario
-            # Si no encuentra, intentar con entero
-            try:
-                id_int = int(id_usuario)
-                return self.administradores.get(id_int)
-            except ValueError:
-                pass
+            return self.administradores.get(id_usuario)
         return None
     
     def set_usuario_actual(self, usuario):

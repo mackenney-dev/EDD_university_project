@@ -16,7 +16,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from src.data.data_manager import DataManager
 from src.data.search_engine import HashSearchEngine
 from src.data.search_analyzer import SearchAnalyzer
+from src.data.parquet_manager import ParquetManager
 from src.ui.login_window import LoginWindow
+from src.ui.main_window import MainWindow
 
 class ChileAutosModular:
     """
@@ -63,8 +65,8 @@ class ChileAutosModular:
         """Inicializa todos los componentes del sistema"""
         print("Inicializando componentes del sistema...")
         
-        # Inicializar gestor de datos solo CSV
-        self.data_manager = DataManager()
+        # Inicializar gestor de datos
+        self.data_manager = DataManager(use_parquet=True)
         self.data_manager.initialize_data()
         
         # Inicializar motor de búsqueda
@@ -72,6 +74,9 @@ class ChileAutosModular:
         
         # Inicializar analizador de búsqueda
         self.search_analyzer = SearchAnalyzer(self.search_engine)
+        
+        # Inicializar gestor de Parquet
+        self.parquet_manager = ParquetManager()
         
         print("Componentes inicializados correctamente")
     
@@ -99,6 +104,7 @@ class ChileAutosModular:
         buttons = [
             ("🚗 Iniciar Sistema", self._start_system, '#3498db'),
             ("📊 Análisis de Búsqueda", self._show_search_analysis, '#e74c3c'),
+            ("🔄 Migrar a Parquet", self._migrate_to_parquet, '#f39c12'),
             ("📈 Estadísticas del Sistema", self._show_system_stats, '#9b59b6'),
             ("🔧 Configuración", self._show_configuration, '#34495e'),
             ("❌ Salir", self._exit_system, '#e74c3c')
@@ -129,7 +135,7 @@ class ChileAutosModular:
         return color
     
     def _start_system(self):
-        """Inicia el sistema principal con pantalla de búsqueda pública"""
+        """Inicia el sistema principal"""
         try:
             # Ocultar ventana principal
             self.root.withdraw()
@@ -138,12 +144,10 @@ class ChileAutosModular:
             from utils.config import Config
             config = Config()
             
-            # Iniciar directamente con la pantalla de búsqueda pública
-            from src.ui.main_window import MainWindow
-            main_window = MainWindow(self.root, self.data_manager, config)
-            main_window.show()
+            # Iniciar sistema de login
+            login_window = LoginWindow(self.root, self.data_manager, config)
             
-            # Mostrar ventana principal nuevamente si se cierra la búsqueda
+            # Mostrar ventana principal nuevamente
             self.root.deiconify()
             
         except Exception as e:
@@ -264,11 +268,36 @@ RECOMENDACIONES:
         except Exception as e:
             messagebox.showerror("Error", f"Error guardando reporte: {str(e)}")
     
+    def _migrate_to_parquet(self):
+        """Migra los datos a formato Parquet"""
+        try:
+            # Mostrar diálogo de confirmación
+            result = messagebox.askyesno(
+                "Migración a Parquet",
+                "¿Desea migrar todos los archivos CSV a formato Parquet?\n\n"
+                "Esto creará backups automáticos de los archivos originales."
+            )
+            
+            if result:
+                # Realizar migración
+                resultados = self.parquet_manager.migrar_todos_los_csv()
+                
+                # Mostrar resultados
+                mensaje = "Resultados de la migración:\n\n"
+                for archivo, exito in resultados.items():
+                    estado = "✓ Exitoso" if exito else "✗ Falló"
+                    mensaje += f"{archivo}: {estado}\n"
+                
+                messagebox.showinfo("Migración Completada", mensaje)
+                
+        except Exception as e:
+            messagebox.showerror("Error", f"Error en migración: {str(e)}")
+    
     def _show_system_stats(self):
         """Muestra estadísticas del sistema"""
         try:
-            # Eliminar referencias a obtener_estadisticas_todos y data_manager.use_parquet
             # Obtener estadísticas
+            stats_parquet = self.parquet_manager.obtener_estadisticas_todos()
             stats_search = self.search_engine.obtener_estadisticas_rendimiento()
             
             # Crear ventana de estadísticas
@@ -280,6 +309,33 @@ RECOMENDACIONES:
             # Crear notebook
             notebook = ttk.Notebook(stats_window)
             notebook.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+            
+            # Pestaña de archivos Parquet
+            parquet_frame = tk.Frame(notebook, bg='white')
+            notebook.add(parquet_frame, text="Archivos Parquet")
+            
+            if stats_parquet:
+                # Crear treeview para archivos
+                columns = ('Archivo', 'Tamaño (MB)', 'Filas', 'Columnas', 'Compresión')
+                tree = ttk.Treeview(parquet_frame, columns=columns, show='headings')
+                
+                for col in columns:
+                    tree.heading(col, text=col)
+                    tree.column(col, width=120)
+                
+                for archivo, stats in stats_parquet.items():
+                    tree.insert('', tk.END, values=(
+                        archivo,
+                        f"{stats['tamaño_mb']:.2f}",
+                        stats['num_filas'],
+                        stats['num_columnas'],
+                        stats['compression']
+                    ))
+                
+                tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+            else:
+                tk.Label(parquet_frame, text="No hay archivos Parquet disponibles", 
+                        font=('Segoe UI', 12)).pack(pady=50)
             
             # Pestaña de rendimiento de búsqueda
             search_frame = tk.Frame(notebook, bg='white')
@@ -335,7 +391,9 @@ RECOMENDACIONES:
             tk.Label(options_frame, text="Formato de Datos:", 
                     font=('Segoe UI', 12, 'bold')).pack(anchor=tk.W, pady=(0, 5))
             
-            data_format = tk.StringVar(value="csv")
+            data_format = tk.StringVar(value="parquet" if self.data_manager.use_parquet else "csv")
+            tk.Radiobutton(options_frame, text="Parquet (Recomendado)", 
+                          variable=data_format, value="parquet").pack(anchor=tk.W)
             tk.Radiobutton(options_frame, text="CSV", 
                           variable=data_format, value="csv").pack(anchor=tk.W)
             
@@ -345,6 +403,10 @@ RECOMENDACIONES:
             # Botones de acción
             buttons_frame = tk.Frame(options_frame, bg='white')
             buttons_frame.pack(fill=tk.X, pady=20)
+            
+            tk.Button(buttons_frame, text="🔄 Migrar Datos", 
+                     command=self._migrate_to_parquet,
+                     bg='#3498db', fg='white', relief=tk.FLAT, padx=20, pady=10).pack(side=tk.LEFT, padx=5)
             
             tk.Button(buttons_frame, text="🧹 Limpiar Cache", 
                      command=self._clear_cache,
