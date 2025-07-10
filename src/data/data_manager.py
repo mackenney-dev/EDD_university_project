@@ -9,7 +9,6 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from typing import List, Dict, Any, Optional, Union
 from datetime import datetime
-import logging
 
 from models.concesionaria import Concesionaria
 from models.persona import Cliente, Empleado, Administrador
@@ -17,49 +16,27 @@ from models.vehiculo import Vehiculo, Automovil, Motocicleta, Camion
 from models.transaccion import Transaccion
 
 class DataManager:
-    """
-    Gestor de datos modular para manejar archivos CSV y Parquet.
-    
-    Este gestor implementa:
-    - Soporte dual para CSV y Parquet
-    - Migración automática entre formatos
-    - Optimización de tipos de datos
-    - Manejo robusto de errores
-    - Logging detallado
-    """
-    
-    def __init__(self, use_parquet: bool = True):
-        """
-        Inicializa el gestor de datos.
-        
-        Args:
-            use_parquet (bool): Si usar formato Parquet (True) o CSV (False)
-        """
+    """Gestor de datos solo para CSV"""
+    def __init__(self):
+        from models.concesionaria import Concesionaria
         self.concesionaria = Concesionaria()
-        self.data_dir = "data"
-        self.parquet_dir = os.path.join(self.data_dir, "parquet")
-        self.use_parquet = use_parquet
-        
-        # Configurar logging
-        logging.basicConfig(level=logging.INFO)
-        self.logger = logging.getLogger(__name__)
-        
-        self.ensure_data_directory()
-    
+        self.data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '..', 'data')
+        self.users_file = os.path.join(self.data_dir, 'users.csv')
+        self.vehicles_file = os.path.join(self.data_dir, 'vehicles.csv')
+        self.transactions_file = os.path.join(self.data_dir, 'transactions.csv')
+        # Eliminar cualquier referencia a Parquet
+
     def ensure_data_directory(self):
         """Asegura que existe el directorio de datos"""
         if not os.path.exists(self.data_dir):
             os.makedirs(self.data_dir)
-        if self.use_parquet and not os.path.exists(self.parquet_dir):
-            os.makedirs(self.parquet_dir)
-    
+
     def initialize_data(self):
         """Inicializa los datos con información de ejemplo si no existen"""
         self.load_all_data()
         
         # Si no hay empleados o administradores, crear datos de ejemplo completos
         if not self.concesionaria.empleados or not self.concesionaria.administradores:
-            self.logger.info("Creando datos de ejemplo completos...")
             self.create_sample_data()
             self.save_all_data()
     
@@ -123,10 +100,7 @@ class DataManager:
     
     def load_users(self):
         """Carga usuarios desde CSV o Parquet"""
-        if self.use_parquet:
-            self._load_users_parquet()
-        else:
-            self._load_users_csv()
+        self._load_users_csv()
     
     def _load_users_csv(self):
         """Carga usuarios desde CSV"""
@@ -135,37 +109,22 @@ class DataManager:
             return
         
         try:
-            with open(file_path, 'r', newline='', encoding='utf-8') as file:
-                reader = csv.DictReader(file)
-                for row in reader:
-                    try:
-                        usuario = Cliente.from_dict(row) if row['tipo_usuario'] == 'cliente' else \
-                                Empleado.from_dict(row) if row['tipo_usuario'] == 'empleado' else \
-                                Administrador.from_dict(row)
-                        
-                        if isinstance(usuario, Cliente):
-                            self.concesionaria.agregar_cliente(usuario)
-                        elif isinstance(usuario, Empleado):
-                            self.concesionaria.agregar_empleado(usuario)
-                        elif isinstance(usuario, Administrador):
-                            self.concesionaria.agregar_administrador(usuario)
-                    except Exception as e:
-                        self.logger.error(f"Error cargando usuario {row.get('id_persona', 'unknown')}: {e}")
-        except Exception as e:
-            self.logger.error(f"Error cargando archivo de usuarios: {e}")
-    
-    def _load_users_parquet(self):
-        """Carga usuarios desde Parquet"""
-        file_path = os.path.join(self.parquet_dir, "users.parquet")
-        if not os.path.exists(file_path):
-            return
-        
-        try:
-            df = pd.read_parquet(file_path)
+            # Usar pandas para cargar más eficientemente
+            df = pd.read_csv(file_path)
+            
+            # Limitar la carga a los primeros 500 usuarios para evitar problemas de rendimiento
+            if len(df) > 500:
+                print(f"Limitando carga a 500 usuarios de {len(df)} disponibles")
+                df = df.head(500)
+            
+            usuarios_cargados = 0
+            errores = 0
+            
             for _, row in df.iterrows():
                 try:
-                    # Convertir Series a dict
+                    # Convertir la fila a diccionario
                     row_dict = row.to_dict()
+                    
                     usuario = Cliente.from_dict(row_dict) if row_dict['tipo_usuario'] == 'cliente' else \
                             Empleado.from_dict(row_dict) if row_dict['tipo_usuario'] == 'empleado' else \
                             Administrador.from_dict(row_dict)
@@ -176,17 +135,28 @@ class DataManager:
                         self.concesionaria.agregar_empleado(usuario)
                     elif isinstance(usuario, Administrador):
                         self.concesionaria.agregar_administrador(usuario)
+                    
+                    usuarios_cargados += 1
+                    
+                    # Mostrar progreso cada 50 usuarios
+                    if usuarios_cargados % 50 == 0:
+                        print(f"Cargados {usuarios_cargados} usuarios...")
+                        
                 except Exception as e:
-                    self.logger.error(f"Error cargando usuario {row.get('id_persona', 'unknown')}: {e}")
+                    errores += 1
+                    if errores <= 5:  # Solo mostrar los primeros 5 errores
+                        print(f"Error cargando usuario {row.get('id_persona', 'unknown')}: {e}")
+                    elif errores == 6:
+                        print("... (más errores ocultos)")
+            
+            print(f"Usuarios cargados: {usuarios_cargados}, Errores: {errores}")
+            
         except Exception as e:
-            self.logger.error(f"Error cargando archivo de usuarios: {e}")
+            print(f"Error cargando archivo de usuarios: {e}")
     
     def save_users(self):
         """Guarda usuarios en CSV o Parquet"""
-        if self.use_parquet:
-            self._save_users_parquet()
-        else:
-            self._save_users_csv()
+        self._save_users_csv()
     
     def _save_users_csv(self):
         """Guarda usuarios en CSV"""
@@ -222,44 +192,11 @@ class DataManager:
                             user_dict[field] = ''
                     writer.writerow(user_dict)
         except Exception as e:
-            self.logger.error(f"Error guardando archivo de usuarios: {e}")
-    
-    def _save_users_parquet(self):
-        """Guarda usuarios en Parquet"""
-        file_path = os.path.join(self.parquet_dir, "users.parquet")
-        
-        try:
-            # Obtener todos los usuarios
-            usuarios = []
-            usuarios.extend(self.concesionaria.clientes.values())
-            usuarios.extend(self.concesionaria.empleados.values())
-            usuarios.extend(self.concesionaria.administradores.values())
-            
-            if not usuarios:
-                return
-            
-            # Convertir a DataFrame
-            data = []
-            for usuario in usuarios:
-                data.append(usuario.to_dict())
-            
-            df = pd.DataFrame(data)
-            
-            # Optimizar tipos de datos
-            df = self._optimizar_tipos_usuarios(df)
-            
-            # Escribir Parquet
-            df.to_parquet(file_path, compression='snappy', index=False)
-            
-        except Exception as e:
-            self.logger.error(f"Error guardando archivo de usuarios: {e}")
+            print(f"Error guardando archivo de usuarios: {e}")
     
     def load_vehicles(self):
         """Carga vehículos desde CSV o Parquet"""
-        if self.use_parquet:
-            self._load_vehicles_parquet()
-        else:
-            self._load_vehicles_csv()
+        self._load_vehicles_csv()
     
     def _load_vehicles_csv(self):
         """Carga vehículos desde CSV"""
@@ -268,42 +205,54 @@ class DataManager:
             return
         
         try:
-            with open(file_path, 'r', newline='', encoding='utf-8') as file:
-                reader = csv.DictReader(file)
-                for row in reader:
-                    try:
-                        vehiculo = Vehiculo.from_dict(row)
-                        self.concesionaria.agregar_vehiculo(vehiculo)
-                    except Exception as e:
-                        self.logger.error(f"Error cargando vehículo {row.get('id_vehiculo', 'unknown')}: {e}")
-        except Exception as e:
-            self.logger.error(f"Error cargando archivo de vehículos: {e}")
-    
-    def _load_vehicles_parquet(self):
-        """Carga vehículos desde Parquet"""
-        file_path = os.path.join(self.parquet_dir, "vehicles.parquet")
-        if not os.path.exists(file_path):
-            return
-        
-        try:
-            df = pd.read_parquet(file_path)
+            # Usar pandas para cargar más eficientemente
+            df = pd.read_csv(file_path)
+            
+            # Limitar la carga a los primeros 1000 vehículos para evitar problemas de rendimiento
+            if len(df) > 1000:
+                print(f"Limitando carga a 1000 vehículos de {len(df)} disponibles")
+                df = df.head(1000)
+            
+            vehiculos_cargados = 0
+            errores = 0
+            
             for _, row in df.iterrows():
                 try:
-                    # Convertir Series a dict
+                    # Convertir la fila a diccionario y limpiar valores
                     row_dict = row.to_dict()
+                    
+                    # Limpiar valores numéricos que vienen como strings con decimales
+                    for key, value in row_dict.items():
+                        if isinstance(value, str) and value.replace('.', '').replace('-', '').isdigit():
+                            # Si es un número con decimales, convertirlo a entero
+                            if '.' in value:
+                                row_dict[key] = int(float(value))
+                            else:
+                                row_dict[key] = int(value)
+                    
                     vehiculo = Vehiculo.from_dict(row_dict)
                     self.concesionaria.agregar_vehiculo(vehiculo)
+                    vehiculos_cargados += 1
+                    
+                    # Mostrar progreso cada 100 vehículos
+                    if vehiculos_cargados % 100 == 0:
+                        print(f"Cargados {vehiculos_cargados} vehículos...")
+                        
                 except Exception as e:
-                    self.logger.error(f"Error cargando vehículo {row.get('id_vehiculo', 'unknown')}: {e}")
+                    errores += 1
+                    if errores <= 10:  # Solo mostrar los primeros 10 errores
+                        print(f"Error cargando vehículo {row.get('id_vehiculo', 'unknown')}: {e}")
+                    elif errores == 11:
+                        print("... (más errores ocultos)")
+            
+            print(f"Vehículos cargados: {vehiculos_cargados}, Errores: {errores}")
+            
         except Exception as e:
-            self.logger.error(f"Error cargando archivo de vehículos: {e}")
+            print(f"Error cargando archivo de vehículos: {e}")
     
     def save_vehicles(self):
         """Guarda vehículos en CSV o Parquet"""
-        if self.use_parquet:
-            self._save_vehicles_parquet()
-        else:
-            self._save_vehicles_csv()
+        self._save_vehicles_csv()
     
     def _save_vehicles_csv(self):
         """Guarda vehículos en CSV"""
@@ -335,40 +284,11 @@ class DataManager:
                             vehiculo_dict[field] = ''
                     writer.writerow(vehiculo_dict)
         except Exception as e:
-            self.logger.error(f"Error guardando archivo de vehículos: {e}")
-    
-    def _save_vehicles_parquet(self):
-        """Guarda vehículos en Parquet"""
-        file_path = os.path.join(self.parquet_dir, "vehicles.parquet")
-        
-        try:
-            vehiculos = list(self.concesionaria.vehiculos.values())
-            
-            if not vehiculos:
-                return
-            
-            # Convertir a DataFrame
-            data = []
-            for vehiculo in vehiculos:
-                data.append(vehiculo.to_dict())
-            
-            df = pd.DataFrame(data)
-            
-            # Optimizar tipos de datos
-            df = self._optimizar_tipos_vehiculos(df)
-            
-            # Escribir Parquet
-            df.to_parquet(file_path, compression='snappy', index=False)
-            
-        except Exception as e:
-            self.logger.error(f"Error guardando archivo de vehículos: {e}")
+            print(f"Error guardando archivo de vehículos: {e}")
     
     def load_transactions(self):
         """Carga transacciones desde CSV o Parquet"""
-        if self.use_parquet:
-            self._load_transactions_parquet()
-        else:
-            self._load_transactions_csv()
+        self._load_transactions_csv()
     
     def _load_transactions_csv(self):
         """Carga transacciones desde CSV"""
@@ -377,42 +297,54 @@ class DataManager:
             return
         
         try:
-            with open(file_path, 'r', newline='', encoding='utf-8') as file:
-                reader = csv.DictReader(file)
-                for row in reader:
-                    try:
-                        transaccion = Transaccion.from_dict(row)
-                        self.concesionaria.agregar_transaccion(transaccion)
-                    except Exception as e:
-                        self.logger.error(f"Error cargando transacción {row.get('id_transaccion', 'unknown')}: {e}")
-        except Exception as e:
-            self.logger.error(f"Error cargando archivo de transacciones: {e}")
-    
-    def _load_transactions_parquet(self):
-        """Carga transacciones desde Parquet"""
-        file_path = os.path.join(self.parquet_dir, "transactions.parquet")
-        if not os.path.exists(file_path):
-            return
-        
-        try:
-            df = pd.read_parquet(file_path)
+            # Usar pandas para cargar más eficientemente
+            df = pd.read_csv(file_path)
+            
+            # Limitar la carga a los primeros 2000 transacciones para evitar problemas de rendimiento
+            if len(df) > 2000:
+                print(f"Limitando carga a 2000 transacciones de {len(df)} disponibles")
+                df = df.head(2000)
+            
+            transacciones_cargadas = 0
+            errores = 0
+            
             for _, row in df.iterrows():
                 try:
-                    # Convertir Series a dict
+                    # Convertir la fila a diccionario y limpiar valores
                     row_dict = row.to_dict()
+                    
+                    # Limpiar valores numéricos que vienen como strings con decimales
+                    for key, value in row_dict.items():
+                        if isinstance(value, str) and value.replace('.', '').replace('-', '').isdigit():
+                            # Si es un número con decimales, convertirlo a entero
+                            if '.' in value:
+                                row_dict[key] = int(float(value))
+                            else:
+                                row_dict[key] = int(value)
+                    
                     transaccion = Transaccion.from_dict(row_dict)
                     self.concesionaria.agregar_transaccion(transaccion)
+                    transacciones_cargadas += 1
+                    
+                    # Mostrar progreso cada 200 transacciones
+                    if transacciones_cargadas % 200 == 0:
+                        print(f"Cargadas {transacciones_cargadas} transacciones...")
+                        
                 except Exception as e:
-                    self.logger.error(f"Error cargando transacción {row.get('id_transaccion', 'unknown')}: {e}")
+                    errores += 1
+                    if errores <= 10:  # Solo mostrar los primeros 10 errores
+                        print(f"Error cargando transacción {row.get('id_transaccion', 'unknown')}: {e}")
+                    elif errores == 11:
+                        print("... (más errores ocultos)")
+            
+            print(f"Transacciones cargadas: {transacciones_cargadas}, Errores: {errores}")
+            
         except Exception as e:
-            self.logger.error(f"Error cargando archivo de transacciones: {e}")
+            print(f"Error cargando archivo de transacciones: {e}")
     
     def save_transactions(self):
         """Guarda transacciones en CSV o Parquet"""
-        if self.use_parquet:
-            self._save_transactions_parquet()
-        else:
-            self._save_transactions_csv()
+        self._save_transactions_csv()
     
     def _save_transactions_csv(self):
         """Guarda transacciones en CSV"""
@@ -444,33 +376,7 @@ class DataManager:
                             transaccion_dict[field] = ''
                     writer.writerow(transaccion_dict)
         except Exception as e:
-            self.logger.error(f"Error guardando archivo de transacciones: {e}")
-    
-    def _save_transactions_parquet(self):
-        """Guarda transacciones en Parquet"""
-        file_path = os.path.join(self.parquet_dir, "transactions.parquet")
-        
-        try:
-            transacciones = list(self.concesionaria.transacciones)
-            
-            if not transacciones:
-                return
-            
-            # Convertir a DataFrame
-            data = []
-            for transaccion in transacciones:
-                data.append(transaccion.to_dict())
-            
-            df = pd.DataFrame(data)
-            
-            # Optimizar tipos de datos
-            df = self._optimizar_tipos_transacciones(df)
-            
-            # Escribir Parquet
-            df.to_parquet(file_path, compression='snappy', index=False)
-            
-        except Exception as e:
-            self.logger.error(f"Error guardando archivo de transacciones: {e}")
+            print(f"Error guardando archivo de transacciones: {e}")
     
     def _optimizar_tipos_usuarios(self, df: pd.DataFrame) -> pd.DataFrame:
         """Optimiza tipos de datos para usuarios"""
@@ -498,6 +404,13 @@ class DataManager:
         
         if 'fecha_contratacion' in df_optimizado.columns:
             df_optimizado['fecha_contratacion'] = pd.to_datetime(df_optimizado['fecha_contratacion'], errors='coerce')
+        
+        # Manejar estructuras complejas como preferencias
+        if 'preferencias' in df_optimizado.columns:
+            # Convertir preferencias a string JSON para evitar problemas con Parquet
+            df_optimizado['preferencias'] = df_optimizado['preferencias'].apply(
+                lambda x: str(x) if x is not None else '{}'
+            )
         
         return df_optimizado
     
@@ -575,16 +488,4 @@ class DataManager:
             data.append(vehiculo.to_dict())
         
         df = pd.DataFrame(data)
-        return self._optimizar_tipos_vehiculos(df)
-    
-    def migrar_a_parquet(self) -> Dict[str, bool]:
-        """
-        Migra todos los archivos CSV a Parquet.
-        
-        Returns:
-            Dict[str, bool]: Resultado de cada migración
-        """
-        from src.data.migrations import DataMigration
-        
-        migrator = DataMigration(self.data_dir)
-        return migrator.migrar_todos_los_csv() 
+        return self._optimizar_tipos_vehiculos(df) 

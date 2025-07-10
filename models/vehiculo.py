@@ -226,15 +226,15 @@ class Vehiculo(ABC):
             Dict[str, Any]: Diccionario con todos los datos del vehículo
         """
         data = {
-            'id_vehiculo': self._id_vehiculo,
-            'marca': self._marca,
-            'modelo': self._modelo,
-            'año': self._año,
-            'color': self._color,
-            'precio': self._precio,
-            'estado': self._estado,
+            'id_vehiculo': str(self._id_vehiculo),
+            'marca': str(self._marca),
+            'modelo': str(self._modelo),
+            'año': int(self._año),
+            'color': str(self._color),
+            'precio': float(self._precio),
+            'estado': str(self._estado),
             'fecha_ingreso': self._fecha_ingreso.strftime('%Y-%m-%d %H:%M:%S'),
-            'kilometraje': self._kilometraje,
+            'kilometraje': int(self._kilometraje),
             'tipo_vehiculo': self.get_tipo_vehiculo()
         }
         # Agregar atributos específicos
@@ -356,10 +356,10 @@ class Automovil(Vehiculo):
     def get_atributos_especificos(self) -> Dict[str, Any]:
         """Retorna los atributos específicos del automóvil"""
         return {
-            'puertas': self._puertas,
+            'puertas': int(self._puertas),
             'combustible': self._combustible,
             'transmision': self._transmision,
-            'aire_acondicionado': self._aire_acondicionado
+            'aire_acondicionado': bool(self._aire_acondicionado)
         }
     
     def calcular_consumo_combustible(self) -> float:
@@ -388,12 +388,12 @@ class Automovil(Vehiculo):
             año=int(data['año']),
             color=data['color'],
             precio=float(data['precio']),
-            puertas=int(data.get('puertas', 4)),
+            puertas=int(float(data.get('puertas', 4))),
             combustible=data.get('combustible', 'gasolina'),
             transmision=data.get('transmision', 'manual'),
             aire_acondicionado=data.get('aire_acondicionado', True),
             estado=data.get('estado', 'disponible'),
-            kilometraje=int(data.get('kilometraje', 0))
+            kilometraje=int(float(data.get('kilometraje', 0)))
         )
 
 
@@ -484,10 +484,10 @@ class Motocicleta(Vehiculo):
     def get_atributos_especificos(self) -> Dict[str, Any]:
         """Retorna los atributos específicos de la motocicleta"""
         return {
-            'cilindrada': self._cilindrada,
+            'cilindrada': int(self._cilindrada),
             'manubrio': self._manubrio,
             'tipo_moto': self._tipo_moto,
-            'capacidad_tanque': self._capacidad_tanque
+            'capacidad_tanque': float(self._capacidad_tanque)
         }
     
     def calcular_autonomia(self) -> float:
@@ -511,12 +511,12 @@ class Motocicleta(Vehiculo):
             año=int(data['año']),
             color=data['color'],
             precio=float(data['precio']),
-            cilindrada=int(data.get('cilindrada', 0)),
+            cilindrada=int(float(data.get('cilindrada', 0))),
             manubrio=data.get('manubrio', 'estándar'),
             tipo_moto=data.get('tipo_moto', 'deportiva'),
             capacidad_tanque=float(data.get('capacidad_tanque', 15.0)),
             estado=data.get('estado', 'disponible'),
-            kilometraje=int(data.get('kilometraje', 0))
+            kilometraje=int(float(data.get('kilometraje', 0)))
         )
 
 
@@ -606,10 +606,10 @@ class Camion(Vehiculo):
     def get_atributos_especificos(self) -> Dict[str, Any]:
         """Retorna los atributos específicos del camión"""
         return {
-            'carga_kg': self._carga_kg,
-            'ejes': self._ejes,
+            'carga_kg': int(self._carga_kg),
+            'ejes': int(self._ejes),
             'tipo_camion': self._tipo_camion,
-            'altura_maxima': self._altura_maxima
+            'altura_maxima': float(self._altura_maxima)
         }
     
     def calcular_consumo_combustible(self) -> float:
@@ -649,10 +649,10 @@ class Camion(Vehiculo):
             año=int(data['año']),
             color=data['color'],
             precio=float(data['precio']),
-            carga_kg=int(data.get('carga_kg', 0)),
-            ejes=int(data.get('ejes', 2)),
+            carga_kg=int(float(data.get('carga_kg', 0))),
+            ejes=int(float(data.get('ejes', 2))),
             tipo_camion=data.get('tipo_camion', 'volquete'),
             altura_maxima=float(data.get('altura_maxima', 4.0)),
             estado=data.get('estado', 'disponible'),
-            kilometraje=int(data.get('kilometraje', 0))
+            kilometraje=int(float(data.get('kilometraje', 0)))
         ) 
