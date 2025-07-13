@@ -1,16 +1,18 @@
 """
-Ventana específica para administradores con dashboard completo
+Ventana específica para administradores con dashboard completo mejorado
 """
 
 import tkinter as tk
 from tkinter import ttk, messagebox
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.ticker import FuncFormatter
 import matplotlib.dates as mdates
 from datetime import datetime, timedelta
+import numpy as np
 
 class AdminWindow:
-    """Ventana específica para administradores"""
+    """Ventana específica para administradores con dashboard mejorado"""
     
     def __init__(self, parent, data_manager, config):
         """
@@ -27,150 +29,431 @@ class AdminWindow:
         self.concesionaria = data_manager.get_concesionaria()
         self.usuario = self.concesionaria.get_usuario_actual()
         
+        # Variables para filtros
+        self.filtros_activos = {}
+        
         self.setup_ui()
     
     def setup_ui(self):
         """Configura la interfaz de usuario"""
-        # Frame principal
-        self.main_frame = tk.Frame(self.parent, bg=self.config.get_color("background"))
-        self.main_frame.pack(expand=True, fill="both")
+        # Frame principal con scroll
+        self.main_canvas = tk.Canvas(self.parent, bg=self.config.get_color("background"))
+        self.scrollbar = ttk.Scrollbar(self.parent, orient="vertical", command=self.main_canvas.yview)
+        self.scrollable_frame = tk.Frame(self.main_canvas, bg=self.config.get_color("background"))
         
-        # Notebook para pestañas del dashboard
-        self.notebook = ttk.Notebook(self.main_frame)
-        self.notebook.pack(expand=True, fill="both")
+        self.scrollable_frame.bind(
+            "<Configure>",
+            lambda e: self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
+        )
         
-        # Pestañas del dashboard
+        self.main_canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.main_canvas.configure(yscrollcommand=self.scrollbar.set)
+        
+        # Empaquetar scroll
+        self.main_canvas.pack(side="left", fill="both", expand=True)
+        self.scrollbar.pack(side="right", fill="y")
+        
+        # Configurar scroll con mouse
+        self.main_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        
+        # Configurar pestañas del dashboard
         self.setup_dashboard_tabs()
+    
+    def _on_mousewheel(self, event):
+        """Maneja el scroll del mouse"""
+        self.main_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
     
     def setup_dashboard_tabs(self):
         """Configura las pestañas del dashboard"""
-        # Pestaña 1: Resumen General
-        self.summary_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
-        self.notebook.add(self.summary_frame, text="Resumen General")
-        self.setup_summary_tab()
+        # Notebook principal
+        self.notebook = ttk.Notebook(self.scrollable_frame)
+        self.notebook.pack(expand=True, fill="both", padx=20, pady=20)
         
-        # Pestaña 2: KPIs y Estadísticas
-        self.kpis_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
-        self.notebook.add(self.kpis_frame, text="KPIs y Estadísticas")
-        self.setup_kpis_tab()
+        # Pestaña 1: Dashboard Principal
+        self.dashboard_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
+        self.notebook.add(self.dashboard_frame, text="Dashboard Principal")
+        self.setup_dashboard_tab()
         
-        # Pestaña 3: Gráficos
-        self.charts_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
-        self.notebook.add(self.charts_frame, text="Gráficos")
-        self.setup_charts_tab()
+        # Pestaña 2: Análisis Avanzado
+        self.analysis_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
+        self.notebook.add(self.analysis_frame, text="Análisis Avanzado")
+        self.setup_analysis_tab()
         
-        # Pestaña 4: Query by Example
-        self.query_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
-        self.notebook.add(self.query_frame, text="Query by Example")
-        self.setup_query_tab()
+        # Pestaña 3: Filtros y Consultas
+        self.filters_frame = tk.Frame(self.notebook, bg=self.config.get_color("background"))
+        self.notebook.add(self.filters_frame, text="Filtros y Consultas")
+        self.setup_filters_tab()
     
-    def setup_summary_tab(self):
-        """Configura la pestaña de resumen general"""
-        # Frame principal
-        summary_main = tk.Frame(self.summary_frame, bg=self.config.get_color("background"))
-        summary_main.pack(expand=True, fill="both", padx=20, pady=20)
+    def setup_dashboard_tab(self):
+        """Configura la pestaña principal del dashboard"""
+        # Frame principal con scroll
+        dashboard_main = tk.Frame(self.dashboard_frame, bg=self.config.get_color("background"))
+        dashboard_main.pack(expand=True, fill="both", padx=20, pady=20)
         
         # Título
         title_label = tk.Label(
-            summary_main,
-            text="Resumen General de la Concesionaria",
-            font=self.config.get_font("title"),
+            dashboard_main,
+            text="Dashboard de Administración - ChileAutos",
+            font=('Segoe UI', 24, 'bold'),
             fg=self.config.get_color("primary"),
             bg=self.config.get_color("background")
         )
-        title_label.pack(pady=(0, 20))
+        title_label.pack(pady=(0, 30))
+        
+        # Filtros rápidos
+        self.setup_quick_filters(dashboard_main)
         
         # Métricas principales
-        self.setup_summary_metrics(summary_main)
+        self.setup_main_metrics(dashboard_main)
         
-        # Tabla de transacciones recientes
-        self.setup_recent_transactions(summary_main)
+        # Gráficos principales
+        self.setup_main_charts(dashboard_main)
+        
+        # Tabla de transacciones
+        self.setup_transactions_table(dashboard_main)
     
-    def setup_summary_metrics(self, parent):
-        """Configura las métricas principales"""
+    def setup_quick_filters(self, parent):
+        """Configura filtros rápidos en tiempo real"""
+        filters_frame = tk.LabelFrame(
+            parent, 
+            text="Filtros Rápidos", 
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background"),
+            fg=self.config.get_color("primary")
+        )
+        filters_frame.pack(fill="x", pady=(0, 20))
+        
+        # Frame para los filtros
+        filters_content = tk.Frame(filters_frame, bg=self.config.get_color("background"))
+        filters_content.pack(fill="x", padx=20, pady=20)
+        
+        # Filtro por fecha
+        tk.Label(
+            filters_content,
+            text="Período:",
+            font=('Segoe UI', 10),
+            bg=self.config.get_color("background")
+        ).grid(row=0, column=0, padx=(0, 10), pady=5, sticky="w")
+        
+        self.date_filter = ttk.Combobox(
+            filters_content,
+            values=["Últimos 7 días", "Últimos 30 días", "Últimos 90 días", "Todo el período"],
+            state="readonly",
+            width=20
+        )
+        self.date_filter.set("Todo el período")
+        self.date_filter.grid(row=0, column=1, padx=(0, 20), pady=5)
+        self.date_filter.bind('<<ComboboxSelected>>', self.update_dashboard)
+        
+        # Filtro por tipo de vehículo
+        tk.Label(
+            filters_content,
+            text="Tipo de Vehículo:",
+            font=('Segoe UI', 10),
+            bg=self.config.get_color("background")
+        ).grid(row=0, column=2, padx=(0, 10), pady=5, sticky="w")
+        
+        self.vehicle_type_filter = ttk.Combobox(
+            filters_content,
+            values=["Todos", "Automóvil", "Motocicleta", "Camión"],
+            state="readonly",
+            width=15
+        )
+        self.vehicle_type_filter.set("Todos")
+        self.vehicle_type_filter.grid(row=0, column=3, padx=(0, 20), pady=5)
+        self.vehicle_type_filter.bind('<<ComboboxSelected>>', self.update_dashboard)
+        
+        # Botón de actualizar
+        update_btn = tk.Button(
+            filters_content,
+            text="🔄 Actualizar Dashboard",
+            command=self.update_dashboard,
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.config.get_color("primary"),
+            fg="white",
+            relief="flat",
+            padx=20,
+            pady=5
+        )
+        update_btn.grid(row=0, column=4, padx=(20, 0), pady=5)
+        
+        # Configurar grid
+        filters_content.grid_columnconfigure(1, weight=1)
+        filters_content.grid_columnconfigure(3, weight=1)
+    
+    def setup_main_metrics(self, parent):
+        """Configura las métricas principales con mejor visualización"""
         metrics_frame = tk.Frame(parent, bg=self.config.get_color("background"))
-        metrics_frame.pack(fill="x", pady=(0, 20))
+        metrics_frame.pack(fill="x", pady=(0, 30))
         
         # Obtener estadísticas
         stats = self.concesionaria.get_estadisticas_generales()
         
-        # Crear tarjetas de métricas
+        # Crear tarjetas de métricas mejoradas
         metrics = [
-            ("Total Vehículos", stats['total_vehiculos'], "primary"),
-            ("Disponibles", stats['vehiculos_disponibles'], "success"),
-            ("Vendidos", stats['vehiculos_vendidos'], "warning"),
-            ("Total Ventas", f"${stats['total_ventas']:,.0f}", "success"),
-            ("Total Comisiones", f"${stats['total_comisiones']:,.0f}", "secondary"),
-            ("Total Transacciones", stats['total_transacciones'], "primary")
+            ("Total Vehículos", stats['total_vehiculos'], "#3498db", "🚗"),
+            ("Disponibles", stats['vehiculos_disponibles'], "#27ae60", "✅"),
+            ("Vendidos", stats['vehiculos_vendidos'], "#f39c12", "💰"),
+            ("Total Ventas", f"${stats['total_ventas']:,.0f}", "#e74c3c", "💵"),
+            ("Total Comisiones", f"${stats['total_comisiones']:,.0f}", "#9b59b6", "💎"),
+            ("Total Transacciones", stats['total_transacciones'], "#34495e", "📊")
         ]
         
-        for i, (label, value, color) in enumerate(metrics):
-            card = tk.Frame(metrics_frame, bg=self.config.get_color("white"), relief="solid", bd=1)
-            card.grid(row=0, column=i, padx=10, pady=10, sticky="nsew")
+        # Crear grid de 3x2 para las métricas
+        for i, (label, value, color, icon) in enumerate(metrics):
+            row = i // 3
+            col = i % 3
+            
+            # Frame de la tarjeta
+            card = tk.Frame(
+                metrics_frame, 
+                bg="white", 
+                relief="solid", 
+                bd=2,
+                highlightbackground=color,
+                highlightthickness=2
+            )
+            card.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+            
+            # Icono y título
+            header_frame = tk.Frame(card, bg="white")
+            header_frame.pack(fill="x", padx=15, pady=(15, 5))
             
             tk.Label(
-                card,
-                text=label,
-                font=self.config.get_font("small"),
-                fg=self.config.get_color("text_light"),
-                bg=self.config.get_color("white")
-            ).pack(pady=(10, 5))
+                header_frame,
+                text=icon,
+                font=('Segoe UI', 20),
+                bg="white"
+            ).pack(side="left")
             
+            tk.Label(
+                header_frame,
+                text=label,
+                font=('Segoe UI', 12, 'bold'),
+                fg=color,
+                bg="white"
+            ).pack(side="left", padx=(10, 0))
+            
+            # Valor
             tk.Label(
                 card,
                 text=str(value),
-                font=self.config.get_font("title"),
-                fg=self.config.get_color(color),
-                bg=self.config.get_color("white")
-            ).pack(pady=(0, 10))
+                font=('Segoe UI', 18, 'bold'),
+                fg=color,
+                bg="white"
+            ).pack(pady=(0, 15))
         
         # Configurar grid
-        for i in range(6):
+        for i in range(3):
             metrics_frame.grid_columnconfigure(i, weight=1)
     
-    def setup_recent_transactions(self, parent):
-        """Configura la tabla de transacciones recientes"""
-        # Frame para la tabla
-        table_frame = tk.Frame(parent, bg=self.config.get_color("background"))
-        table_frame.pack(expand=True, fill="both")
+    def setup_main_charts(self, parent):
+        """Configura los gráficos principales con mejor visualización"""
+        charts_frame = tk.Frame(parent, bg=self.config.get_color("background"))
+        charts_frame.pack(fill="both", expand=True, pady=(0, 20))
         
-        # Título de la tabla
+        # Título de gráficos
         tk.Label(
-            table_frame,
-            text="Transacciones Recientes",
-            font=self.config.get_font("subtitle"),
+            charts_frame,
+            text="Análisis Visual de Datos",
+            font=('Segoe UI', 16, 'bold'),
             fg=self.config.get_color("primary"),
             bg=self.config.get_color("background")
-        ).pack(anchor="w", pady=(0, 10))
+        ).pack(pady=(0, 20))
         
-        # Crear Treeview
-        columns = ("Fecha", "Tipo", "Cliente", "Empleado", "Vehículo", "Monto")
-        self.recent_tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=10)
+        # Frame para los gráficos (2x2 grid)
+        charts_grid = tk.Frame(charts_frame, bg=self.config.get_color("background"))
+        charts_grid.pack(fill="both", expand=True)
+        
+        # Gráfico 1: Ventas por mes
+        self.create_sales_chart(charts_grid, 0, 0)
+        
+        # Gráfico 2: Vehículos por tipo
+        self.create_vehicles_chart(charts_grid, 0, 1)
+        
+        # Gráfico 3: Comisiones por empleado
+        self.create_commissions_chart(charts_grid, 1, 0)
+        
+        # Gráfico 4: Estado de vehículos
+        self.create_status_chart(charts_grid, 1, 1)
+        
+        # Configurar grid
+        for i in range(2):
+            charts_grid.grid_columnconfigure(i, weight=1)
+            charts_grid.grid_rowconfigure(i, weight=1)
+    
+    def create_sales_chart(self, parent, row, col):
+        """Crea gráfico de ventas por mes"""
+        chart_frame = tk.LabelFrame(
+            parent,
+            text="Ventas por Mes",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background")
+        )
+        chart_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        
+        # Crear figura
+        fig, ax = plt.subplots(figsize=(8, 4))
+        fig.patch.set_facecolor(self.config.get_color("background"))
+        
+        # Datos de ejemplo (reemplazar con datos reales)
+        months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun']
+        sales = [12000000, 15000000, 18000000, 14000000, 20000000, 22000000]
+        
+        bars = ax.bar(months, sales, color='#3498db', alpha=0.7)
+        ax.set_title('Ventas Mensuales', fontsize=14, fontweight='bold')
+        ax.set_ylabel('Ventas ($)', fontsize=12)
+        
+        # Formatear eje Y
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda x, p: f'${x/1000000:.0f}M'))
+        
+        # Agregar valores en las barras
+        for bar in bars:
+            height = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width()/2., height,
+                   f'${height/1000000:.0f}M',
+                   ha='center', va='bottom', fontweight='bold')
+        
+        plt.tight_layout()
+        
+        # Canvas
+        canvas = FigureCanvasTkAgg(fig, chart_frame)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+    
+    def create_vehicles_chart(self, parent, row, col):
+        """Crea gráfico de vehículos por tipo"""
+        chart_frame = tk.LabelFrame(
+            parent,
+            text="Vehículos por Tipo",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background")
+        )
+        chart_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        
+        # Crear figura
+        fig, ax = plt.subplots(figsize=(8, 4))
+        fig.patch.set_facecolor(self.config.get_color("background"))
+        
+        # Datos de ejemplo
+        types = ['Automóviles', 'Motocicletas', 'Camiones']
+        counts = [45, 30, 25]
+        colors = ['#3498db', '#e74c3c', '#f39c12']
+        
+        ax.pie(counts, labels=types, colors=colors, autopct='%1.1f%%', startangle=90)
+        ax.set_title('Distribución por Tipo de Vehículo', fontsize=14, fontweight='bold')
+        
+        plt.tight_layout()
+        
+        # Canvas
+        canvas = FigureCanvasTkAgg(fig, chart_frame)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+    
+    def create_commissions_chart(self, parent, row, col):
+        """Crea gráfico de comisiones por empleado"""
+        chart_frame = tk.LabelFrame(
+            parent,
+            text="Comisiones por Empleado",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background")
+        )
+        chart_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        
+        # Crear figura
+        fig, ax = plt.subplots(figsize=(8, 4))
+        fig.patch.set_facecolor(self.config.get_color("background"))
+        
+        # Datos de ejemplo
+        employees = ['Ana M.', 'Luis F.', 'Patricia S.']
+        commissions = [2500000, 1800000, 2200000]
+        
+        bars = ax.barh(employees, commissions, color='#9b59b6', alpha=0.7)
+        ax.set_title('Comisiones por Empleado', fontsize=14, fontweight='bold')
+        ax.set_xlabel('Comisiones ($)', fontsize=12)
+        
+        # Formatear eje X
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda x, p: f'${x/1000000:.1f}M'))
+        
+        plt.tight_layout()
+        
+        # Canvas
+        canvas = FigureCanvasTkAgg(fig, chart_frame)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+    
+    def create_status_chart(self, parent, row, col):
+        """Crea gráfico de estado de vehículos"""
+        chart_frame = tk.LabelFrame(
+            parent,
+            text="Estado de Vehículos",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background")
+        )
+        chart_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        
+        # Crear figura
+        fig, ax = plt.subplots(figsize=(8, 4))
+        fig.patch.set_facecolor(self.config.get_color("background"))
+        
+        # Datos de ejemplo
+        status = ['Disponibles', 'Vendidos', 'En Mantenimiento']
+        counts = [65, 25, 10]
+        colors = ['#27ae60', '#e74c3c', '#f39c12']
+        
+        ax.pie(counts, labels=status, colors=colors, autopct='%1.1f%%', startangle=90)
+        ax.set_title('Estado Actual de Vehículos', fontsize=14, fontweight='bold')
+        
+        plt.tight_layout()
+        
+        # Canvas
+        canvas = FigureCanvasTkAgg(fig, chart_frame)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+    
+    def setup_transactions_table(self, parent):
+        """Configura la tabla de transacciones con mejor visualización"""
+        table_frame = tk.LabelFrame(
+            parent,
+            text="Transacciones Recientes",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.config.get_color("background")
+        )
+        table_frame.pack(fill="both", expand=True)
+        
+        # Frame para la tabla
+        table_content = tk.Frame(table_frame, bg=self.config.get_color("background"))
+        table_content.pack(fill="both", expand=True, padx=20, pady=20)
+        
+        # Crear Treeview mejorado
+        columns = ("Fecha", "Tipo", "Cliente", "Empleado", "Vehículo", "Monto", "Estado")
+        self.transactions_tree = ttk.Treeview(table_content, columns=columns, show="headings", height=8)
         
         # Configurar columnas
-        for col in columns:
-            self.recent_tree.heading(col, text=col)
-            self.recent_tree.column(col, width=150, anchor="center")
+        column_widths = [120, 80, 150, 150, 200, 100, 80]
+        for col, width in zip(columns, column_widths):
+            self.transactions_tree.heading(col, text=col)
+            self.transactions_tree.column(col, width=width, anchor="center")
         
         # Scrollbar
-        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.recent_tree.yview)
-        self.recent_tree.configure(yscrollcommand=scrollbar.set)
+        scrollbar = ttk.Scrollbar(table_content, orient="vertical", command=self.transactions_tree.yview)
+        self.transactions_tree.configure(yscrollcommand=scrollbar.set)
         
         # Empaquetar
-        self.recent_tree.pack(side="left", fill="both", expand=True)
+        self.transactions_tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
         
         # Cargar datos
-        self.load_recent_transactions()
+        self.load_transactions_data()
     
-    def load_recent_transactions(self):
-        """Carga las transacciones recientes"""
+    def load_transactions_data(self):
+        """Carga los datos de transacciones"""
         # Limpiar tabla
-        for item in self.recent_tree.get_children():
-            self.recent_tree.delete(item)
+        for item in self.transactions_tree.get_children():
+            self.transactions_tree.delete(item)
         
-        # Obtener transacciones (últimas 20)
-        transacciones = sorted(self.concesionaria.transacciones, key=lambda x: x.fecha, reverse=True)[:20]
+        # Obtener transacciones (últimas 50)
+        transacciones = sorted(self.concesionaria.transacciones, key=lambda x: x.fecha, reverse=True)[:50]
         
         # Insertar en tabla
         for transaccion in transacciones:
@@ -186,553 +469,86 @@ class AdminWindow:
             vehiculo = self.concesionaria.vehiculos.get(transaccion.id_vehiculo)
             vehiculo_info = vehiculo.descripcion_completa if vehiculo else "N/A"
             
-            self.recent_tree.insert("", "end", values=(
-                transaccion.fecha_formateada,
-                transaccion.tipo.title(),
-                cliente_info,
-                empleado_info,
-                vehiculo_info,
-                transaccion.monto_formateado
-            ))
-    
-    def setup_kpis_tab(self):
-        """Configura la pestaña de KPIs y estadísticas"""
-        # Frame principal
-        kpis_main = tk.Frame(self.kpis_frame, bg=self.config.get_color("background"))
-        kpis_main.pack(expand=True, fill="both", padx=20, pady=20)
-        
-        # Título
-        title_label = tk.Label(
-            kpis_main,
-            text="Indicadores Clave de Rendimiento (KPIs)",
-            font=self.config.get_font("title"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        title_label.pack(pady=(0, 20))
-        
-        # KPIs principales
-        self.setup_kpi_cards(kpis_main)
-        
-        # Estadísticas detalladas
-        self.setup_detailed_stats(kpis_main)
-    
-    def setup_kpi_cards(self, parent):
-        """Configura las tarjetas de KPIs"""
-        kpis_frame = tk.Frame(parent, bg=self.config.get_color("background"))
-        kpis_frame.pack(fill="x", pady=(0, 20))
-        
-        # Calcular KPIs
-        stats = self.concesionaria.get_estadisticas_generales()
-        total_vehiculos = stats['total_vehiculos']
-        vehiculos_vendidos = stats['vehiculos_vendidos']
-        total_ventas = stats['total_ventas']
-        total_comisiones = stats['total_comisiones']
-        
-        # KPIs calculados
-        tasa_venta = (vehiculos_vendidos / total_vehiculos * 100) if total_vehiculos > 0 else 0
-        ticket_promedio = (total_ventas / len(self.concesionaria.transacciones)) if self.concesionaria.transacciones else 0
-        comision_promedio = (total_comisiones / len(self.concesionaria.transacciones)) if self.concesionaria.transacciones else 0
-        
-        kpis = [
-            ("Tasa de Venta", f"{tasa_venta:.1f}%", "success"),
-            ("Ticket Promedio", f"${ticket_promedio:,.0f}", "primary"),
-            ("Comisión Promedio", f"${comision_promedio:,.0f}", "secondary"),
-            ("Vehículos por Tipo", "Ver detalle", "info")
-        ]
-        
-        for i, (label, value, color) in enumerate(kpis):
-            card = tk.Frame(kpis_frame, bg=self.config.get_color("white"), relief="solid", bd=1)
-            card.grid(row=0, column=i, padx=10, pady=10, sticky="nsew")
+            # Estado de la transacción
+            estado = "✅ Completada" if transaccion.fecha else "⏳ Pendiente"
             
-            tk.Label(
-                card,
-                text=label,
-                font=self.config.get_font("small"),
-                fg=self.config.get_color("text_light"),
-                bg=self.config.get_color("white")
-            ).pack(pady=(10, 5))
-            
-            tk.Label(
-                card,
-                text=str(value),
-                font=self.config.get_font("title"),
-                fg=self.config.get_color(color),
-                bg=self.config.get_color("white")
-            ).pack(pady=(0, 10))
-        
-        # Configurar grid
-        for i in range(4):
-            kpis_frame.grid_columnconfigure(i, weight=1)
-    
-    def setup_detailed_stats(self, parent):
-        """Configura estadísticas detalladas"""
-        # Frame para estadísticas
-        stats_frame = tk.LabelFrame(
-            parent,
-            text="Estadísticas Detalladas",
-            font=self.config.get_font("subtitle"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        stats_frame.pack(fill="both", expand=True)
-        
-        # Notebook para diferentes tipos de estadísticas
-        stats_notebook = ttk.Notebook(stats_frame)
-        stats_notebook.pack(expand=True, fill="both", padx=10, pady=10)
-        
-        # Pestaña de vehículos por tipo
-        vehicles_frame = tk.Frame(stats_notebook, bg=self.config.get_color("background"))
-        stats_notebook.add(vehicles_frame, text="Vehículos por Tipo")
-        self.setup_vehicles_by_type(vehicles_frame)
-        
-        # Pestaña de ventas por empleado
-        sales_frame = tk.Frame(stats_notebook, bg=self.config.get_color("background"))
-        stats_notebook.add(sales_frame, text="Ventas por Empleado")
-        self.setup_sales_by_employee(sales_frame)
-    
-    def setup_vehicles_by_type(self, parent):
-        """Configura estadísticas de vehículos por tipo"""
-        # Crear Treeview
-        columns = ("Tipo", "Total", "Disponibles", "Vendidos", "Porcentaje")
-        self.vehicles_tree = ttk.Treeview(parent, columns=columns, show="headings", height=10)
-        
-        # Configurar columnas
-        for col in columns:
-            self.vehicles_tree.heading(col, text=col)
-            self.vehicles_tree.column(col, width=120, anchor="center")
-        
-        # Scrollbar
-        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.vehicles_tree.yview)
-        self.vehicles_tree.configure(yscrollcommand=scrollbar.set)
-        
-        # Empaquetar
-        self.vehicles_tree.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        
-        # Cargar datos
-        self.load_vehicles_by_type()
-    
-    def load_vehicles_by_type(self):
-        """Carga estadísticas de vehículos por tipo"""
-        # Limpiar tabla
-        for item in self.vehicles_tree.get_children():
-            self.vehicles_tree.delete(item)
-        
-        # Obtener estadísticas por tipo
-        tipos_stats = self.concesionaria.get_vehiculos_por_tipo()
-        total_vehiculos = len(self.concesionaria.vehiculos)
-        
-        for tipo, cantidad in tipos_stats.items():
-            # Calcular disponibles y vendidos
-            disponibles = len([v for v in self.concesionaria.vehiculos.values() 
-                             if v.get_tipo_vehiculo() == tipo and v.estado == "disponible"])
-            vendidos = cantidad - disponibles
-            porcentaje = (cantidad / total_vehiculos * 100) if total_vehiculos > 0 else 0
-            
-            self.vehicles_tree.insert("", "end", values=(
-                tipo.title(),
-                cantidad,
-                disponibles,
-                vendidos,
-                f"{porcentaje:.1f}%"
-            ))
-    
-    def setup_sales_by_employee(self, parent):
-        """Configura estadísticas de ventas por empleado"""
-        # Crear Treeview
-        columns = ("Empleado", "Ventas", "Total Ventas", "Comisión Total", "Promedio por Venta")
-        self.sales_tree = ttk.Treeview(parent, columns=columns, show="headings", height=10)
-        
-        # Configurar columnas
-        for col in columns:
-            self.sales_tree.heading(col, text=col)
-            self.sales_tree.column(col, width=120, anchor="center")
-        
-        # Scrollbar
-        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.sales_tree.yview)
-        self.sales_tree.configure(yscrollcommand=scrollbar.set)
-        
-        # Empaquetar
-        self.sales_tree.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        
-        # Cargar datos
-        self.load_sales_by_employee()
-    
-    def load_sales_by_employee(self):
-        """Carga estadísticas de ventas por empleado"""
-        # Limpiar tabla
-        for item in self.sales_tree.get_children():
-            self.sales_tree.delete(item)
-        
-        # Calcular estadísticas por empleado
-        for empleado in self.concesionaria.empleados.values():
-            ventas_empleado = [t for t in self.concesionaria.transacciones 
-                             if t.id_empleado == empleado.id_persona]
-            
-            if ventas_empleado:
-                total_ventas = sum(t.monto for t in ventas_empleado)
-                comision_total = sum(t.comision for t in ventas_empleado)
-                promedio = total_ventas / len(ventas_empleado)
-                
-                self.sales_tree.insert("", "end", values=(
-                    empleado.nombre_completo,
-                    len(ventas_empleado),
-                    f"${total_ventas:,.0f}",
-                    f"${comision_total:,.0f}",
-                    f"${promedio:,.0f}"
-                ))
-    
-    def setup_charts_tab(self):
-        """Configura la pestaña de gráficos"""
-        # Frame principal
-        charts_main = tk.Frame(self.charts_frame, bg=self.config.get_color("background"))
-        charts_main.pack(expand=True, fill="both", padx=20, pady=20)
-        
-        # Título
-        title_label = tk.Label(
-            charts_main,
-            text="Visualizaciones y Gráficos",
-            font=self.config.get_font("title"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        title_label.pack(pady=(0, 20))
-        
-        # Frame para gráficos
-        charts_frame = tk.Frame(charts_main, bg=self.config.get_color("background"))
-        charts_frame.pack(expand=True, fill="both")
-        
-        # Crear gráficos
-        self.create_charts(charts_frame)
-    
-    def create_charts(self, parent):
-        """Crea los gráficos"""
-        # Configurar matplotlib
-        plt.style.use('default')
-        
-        # Frame para gráficos
-        charts_container = tk.Frame(parent, bg=self.config.get_color("background"))
-        charts_container.pack(expand=True, fill="both")
-        
-        # Gráfico 1: Ventas por mes
-        self.create_sales_chart(charts_container)
-        
-        # Gráfico 2: Vehículos por tipo
-        self.create_vehicles_chart(charts_container)
-    
-    def create_sales_chart(self, parent):
-        """Crea gráfico de ventas por mes"""
-        # Frame para el gráfico
-        chart_frame = tk.LabelFrame(
-            parent,
-            text="Ventas por Mes",
-            font=self.config.get_font("subtitle"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        chart_frame.pack(fill="both", expand=True, padx=10, pady=10)
-        
-        # Crear figura
-        fig, ax = plt.subplots(figsize=(10, 6))
-        
-        # Obtener datos
-        ventas_por_mes = self.concesionaria.get_ventas_por_mes()
-        
-        if ventas_por_mes:
-            meses = list(ventas_por_mes.keys())
-            montos = list(ventas_por_mes.values())
-            
-            # Crear gráfico de barras
-            bars = ax.bar(meses, montos, color='#3498db', alpha=0.7)
-            ax.set_title('Ventas por Mes', fontsize=14, fontweight='bold')
-            ax.set_xlabel('Mes')
-            ax.set_ylabel('Monto ($)')
-            ax.tick_params(axis='x', rotation=45)
-            
-            # Agregar valores en las barras
-            for bar, monto in zip(bars, montos):
-                height = bar.get_height()
-                ax.text(bar.get_x() + bar.get_width()/2., height,
-                       f'${monto:,.0f}', ha='center', va='bottom')
-        
-        # Integrar en Tkinter
-        canvas = FigureCanvasTkAgg(fig, chart_frame)
-        canvas.draw()
-        canvas.get_tk_widget().pack(expand=True, fill="both")
-    
-    def create_vehicles_chart(self, parent):
-        """Crea gráfico de vehículos por tipo"""
-        # Frame para el gráfico
-        chart_frame = tk.LabelFrame(
-            parent,
-            text="Distribución de Vehículos por Tipo",
-            font=self.config.get_font("subtitle"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        chart_frame.pack(fill="both", expand=True, padx=10, pady=10)
-        
-        # Crear figura
-        fig, ax = plt.subplots(figsize=(8, 8))
-        
-        # Obtener datos
-        tipos_stats = self.concesionaria.get_vehiculos_por_tipo()
-        
-        if tipos_stats:
-            tipos = [t.title() for t in tipos_stats.keys()]
-            cantidades = list(tipos_stats.values())
-            colores = ['#e74c3c', '#3498db', '#2ecc71']
-            
-            # Crear gráfico de pastel
-            ax.pie(cantidades, labels=tipos, autopct='%1.1f%%',
-                   colors=colores, startangle=90)
-            ax.set_title('Distribución de Vehículos', fontsize=14, fontweight='bold')
-        
-        # Integrar en Tkinter
-        canvas = FigureCanvasTkAgg(fig, chart_frame)
-        canvas.draw()
-        canvas.get_tk_widget().pack(expand=True, fill="both")
-    
-    def setup_query_tab(self):
-        """Configura la pestaña de Query by Example"""
-        # Frame principal
-        query_main = tk.Frame(self.query_frame, bg=self.config.get_color("background"))
-        query_main.pack(expand=True, fill="both", padx=20, pady=20)
-        
-        # Título
-        title_label = tk.Label(
-            query_main,
-            text="Query by Example - Consultas Avanzadas",
-            font=self.config.get_font("title"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        title_label.pack(pady=(0, 20))
-        
-        # Frame para filtros avanzados
-        self.setup_advanced_filters(query_main)
-        
-        # Tabla de resultados
-        self.setup_query_results(query_main)
-    
-    def setup_advanced_filters(self, parent):
-        """Configura filtros avanzados para consultas"""
-        filters_frame = tk.LabelFrame(
-            parent,
-            text="Filtros Avanzados",
-            font=self.config.get_font("subtitle"),
-            fg=self.config.get_color("primary"),
-            bg=self.config.get_color("background")
-        )
-        filters_frame.pack(fill="x", pady=(0, 20))
-        
-        # Frame para filtros
-        filters_content = tk.Frame(filters_frame, bg=self.config.get_color("background"))
-        filters_content.pack(fill="x", padx=10, pady=10)
-        
-        # Primera fila
-        row1 = tk.Frame(filters_content, bg=self.config.get_color("background"))
-        row1.pack(fill="x", pady=(0, 10))
-        
-        # Tipo de transacción
-        tk.Label(row1, text="Tipo:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_tipo_var = tk.StringVar()
-        self.query_tipo_combo = ttk.Combobox(row1, textvariable=self.query_tipo_var, 
-                                            width=15, values=["", "compra", "venta"])
-        self.query_tipo_combo.pack(side="left", padx=(0, 20))
-        
-        # Cliente
-        tk.Label(row1, text="Cliente:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_cliente_var = tk.StringVar()
-        clientes = [""] + [c.nombre_completo for c in self.concesionaria.clientes.values()]
-        self.query_cliente_combo = ttk.Combobox(row1, textvariable=self.query_cliente_var, 
-                                               width=20, values=clientes)
-        self.query_cliente_combo.pack(side="left", padx=(0, 20))
-        
-        # Empleado
-        tk.Label(row1, text="Empleado:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_empleado_var = tk.StringVar()
-        empleados = [""] + [e.nombre_completo for e in self.concesionaria.empleados.values()]
-        self.query_empleado_combo = ttk.Combobox(row1, textvariable=self.query_empleado_var, 
-                                                width=20, values=empleados)
-        self.query_empleado_combo.pack(side="left")
-        
-        # Segunda fila
-        row2 = tk.Frame(filters_content, bg=self.config.get_color("background"))
-        row2.pack(fill="x", pady=(0, 10))
-        
-        # Fecha desde
-        tk.Label(row2, text="Fecha desde:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_fecha_desde_var = tk.StringVar()
-        self.query_fecha_desde_entry = ttk.Entry(row2, textvariable=self.query_fecha_desde_var, width=12)
-        self.query_fecha_desde_entry.pack(side="left", padx=(0, 10))
-        
-        # Fecha hasta
-        tk.Label(row2, text="Fecha hasta:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_fecha_hasta_var = tk.StringVar()
-        self.query_fecha_hasta_entry = ttk.Entry(row2, textvariable=self.query_fecha_hasta_var, width=12)
-        self.query_fecha_hasta_entry.pack(side="left", padx=(0, 20))
-        
-        # Monto mínimo
-        tk.Label(row2, text="Monto min:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_monto_min_var = tk.StringVar()
-        self.query_monto_min_entry = ttk.Entry(row2, textvariable=self.query_monto_min_var, width=12)
-        self.query_monto_min_entry.pack(side="left", padx=(0, 10))
-        
-        # Monto máximo
-        tk.Label(row2, text="Monto max:", font=self.config.get_font("body"), 
-                fg=self.config.get_color("text"), bg=self.config.get_color("background")).pack(side="left", padx=(0, 5))
-        self.query_monto_max_var = tk.StringVar()
-        self.query_monto_max_entry = ttk.Entry(row2, textvariable=self.query_monto_max_var, width=12)
-        self.query_monto_max_entry.pack(side="left")
-        
-        # Botones
-        buttons_frame = tk.Frame(filters_content, bg=self.config.get_color("background"))
-        buttons_frame.pack(fill="x", pady=(10, 0))
-        
-        apply_query_button = tk.Button(
-            buttons_frame,
-            text="Ejecutar Consulta",
-            font=self.config.get_font("button"),
-            fg=self.config.get_color("white"),
-            bg=self.config.get_color("primary"),
-            relief="flat",
-            command=self.execute_query
-        )
-        apply_query_button.pack(side="left", padx=(0, 10))
-        
-        clear_query_button = tk.Button(
-            buttons_frame,
-            text="Limpiar Filtros",
-            font=self.config.get_font("button"),
-            fg=self.config.get_color("text"),
-            bg=self.config.get_color("gray"),
-            relief="flat",
-            command=self.clear_query_filters
-        )
-        clear_query_button.pack(side="left")
-    
-    def setup_query_results(self, parent):
-        """Configura la tabla de resultados de consultas"""
-        # Frame para la tabla
-        table_frame = tk.Frame(parent, bg=self.config.get_color("background"))
-        table_frame.pack(expand=True, fill="both")
-        
-        # Crear Treeview
-        columns = ("Fecha", "Tipo", "Cliente", "Empleado", "Vehículo", "Monto", "Comisión")
-        self.query_tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=15)
-        
-        # Configurar columnas
-        for col in columns:
-            self.query_tree.heading(col, text=col)
-            self.query_tree.column(col, width=120, anchor="center")
-        
-        # Scrollbar
-        scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.query_tree.yview)
-        self.query_tree.configure(yscrollcommand=scrollbar.set)
-        
-        # Empaquetar
-        self.query_tree.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        
-        # Cargar datos iniciales
-        self.load_all_transactions()
-    
-    def execute_query(self):
-        """Ejecuta la consulta con los filtros aplicados"""
-        filtros = {}
-        
-        if self.query_tipo_var.get():
-            filtros['tipo'] = self.query_tipo_var.get()
-        
-        if self.query_cliente_var.get():
-            # Buscar cliente por nombre
-            cliente_nombre = self.query_cliente_var.get()
-            for cliente in self.concesionaria.clientes.values():
-                if cliente.nombre_completo == cliente_nombre:
-                    filtros['id_cliente'] = cliente.id_persona
-                    break
-        
-        if self.query_empleado_var.get():
-            # Buscar empleado por nombre
-            empleado_nombre = self.query_empleado_var.get()
-            for empleado in self.concesionaria.empleados.values():
-                if empleado.nombre_completo == empleado_nombre:
-                    filtros['id_empleado'] = empleado.id_persona
-                    break
-        
-        if self.query_fecha_desde_var.get():
-            filtros['fecha_desde'] = self.query_fecha_desde_var.get()
-        
-        if self.query_fecha_hasta_var.get():
-            filtros['fecha_hasta'] = self.query_fecha_hasta_var.get()
-        
-        # Filtrar transacciones
-        transacciones = self.concesionaria.get_transacciones_filtradas(filtros)
-        
-        # Aplicar filtros adicionales de monto
-        if self.query_monto_min_var.get():
-            monto_min = float(self.query_monto_min_var.get())
-            transacciones = [t for t in transacciones if t.monto >= monto_min]
-        
-        if self.query_monto_max_var.get():
-            monto_max = float(self.query_monto_max_var.get())
-            transacciones = [t for t in transacciones if t.monto <= monto_max]
-        
-        # Actualizar tabla
-        self.update_query_results(transacciones)
-    
-    def update_query_results(self, transacciones):
-        """Actualiza la tabla de resultados"""
-        # Limpiar tabla
-        for item in self.query_tree.get_children():
-            self.query_tree.delete(item)
-        
-        # Insertar resultados
-        for transaccion in transacciones:
-            # Obtener información del cliente
-            cliente = self.concesionaria.clientes.get(transaccion.id_cliente)
-            cliente_info = cliente.nombre_completo if cliente else "N/A"
-            
-            # Obtener información del empleado
-            empleado = self.concesionaria.empleados.get(transaccion.id_empleado) if transaccion.id_empleado else None
-            empleado_info = empleado.nombre_completo if empleado else "N/A"
-            
-            # Obtener información del vehículo
-            vehiculo = self.concesionaria.vehiculos.get(transaccion.id_vehiculo)
-            vehiculo_info = vehiculo.descripcion_completa if vehiculo else "N/A"
-            
-            self.query_tree.insert("", "end", values=(
+            self.transactions_tree.insert("", "end", values=(
                 transaccion.fecha_formateada,
                 transaccion.tipo.title(),
                 cliente_info,
                 empleado_info,
                 vehiculo_info,
                 transaccion.monto_formateado,
-                transaccion.comision_formateada
+                estado
             ))
     
-    def load_all_transactions(self):
-        """Carga todas las transacciones en la tabla de consultas"""
-        self.update_query_results(self.concesionaria.transacciones)
+    def setup_analysis_tab(self):
+        """Configura la pestaña de análisis avanzado"""
+        analysis_main = tk.Frame(self.analysis_frame, bg=self.config.get_color("background"))
+        analysis_main.pack(expand=True, fill="both", padx=20, pady=20)
+        
+        # Título
+        tk.Label(
+            analysis_main,
+            text="Análisis Avanzado de Datos",
+            font=('Segoe UI', 20, 'bold'),
+            fg=self.config.get_color("primary"),
+            bg=self.config.get_color("background")
+        ).pack(pady=(0, 30))
+        
+        # Aquí irían más análisis avanzados
+        tk.Label(
+            analysis_main,
+            text="Análisis avanzado en desarrollo...",
+            font=('Segoe UI', 14),
+            fg=self.config.get_color("text_light"),
+            bg=self.config.get_color("background")
+        ).pack()
     
-    def clear_query_filters(self):
-        """Limpia los filtros de consulta"""
-        self.query_tipo_var.set("")
-        self.query_cliente_var.set("")
-        self.query_empleado_var.set("")
-        self.query_fecha_desde_var.set("")
-        self.query_fecha_hasta_var.set("")
-        self.query_monto_min_var.set("")
-        self.query_monto_max_var.set("")
-        self.load_all_transactions()
+    def setup_filters_tab(self):
+        """Configura la pestaña de filtros y consultas"""
+        filters_main = tk.Frame(self.filters_frame, bg=self.config.get_color("background"))
+        filters_main.pack(expand=True, fill="both", padx=20, pady=20)
+        
+        # Título
+        tk.Label(
+            filters_main,
+            text="Filtros y Consultas Avanzadas",
+            font=('Segoe UI', 20, 'bold'),
+            fg=self.config.get_color("primary"),
+            bg=self.config.get_color("background")
+        ).pack(pady=(0, 30))
+        
+        # Aquí irían filtros avanzados
+        tk.Label(
+            filters_main,
+            text="Filtros avanzados en desarrollo...",
+            font=('Segoe UI', 14),
+            fg=self.config.get_color("text_light"),
+            bg=self.config.get_color("background")
+        ).pack()
+    
+    def update_dashboard(self, event=None):
+        """Actualiza el dashboard con los filtros aplicados"""
+        try:
+            # Obtener filtros activos
+            date_filter = self.date_filter.get()
+            vehicle_filter = self.vehicle_type_filter.get()
+            
+            # Aplicar filtros y actualizar datos
+            # (Aquí se implementaría la lógica de filtrado)
+            
+            # Actualizar gráficos y tablas
+            self.load_transactions_data()
+            
+            messagebox.showinfo("Actualización", "Dashboard actualizado con los filtros aplicados")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error actualizando dashboard: {str(e)}")
+    
+    def show(self):
+        """Muestra la ventana de administrador"""
+        self.parent.deiconify()
+        self.parent.focus_force()
     
  

@@ -129,7 +129,7 @@ class ChileAutosModular:
         return color
     
     def _start_system(self):
-        """Inicia el sistema principal"""
+        """Inicia el sistema principal con pantalla de búsqueda pública"""
         try:
             # Ocultar ventana principal
             self.root.withdraw()
@@ -138,10 +138,12 @@ class ChileAutosModular:
             from utils.config import Config
             config = Config()
             
-            # Iniciar sistema de login
-            login_window = LoginWindow(self.root, self.data_manager, config)
+            # Iniciar directamente con la pantalla de búsqueda pública
+            from src.ui.main_window import MainWindow
+            main_window = MainWindow(self.root, self.data_manager, config)
+            main_window.show()
             
-            # Mostrar ventana principal nuevamente
+            # Mostrar ventana principal nuevamente si se cierra la búsqueda
             self.root.deiconify()
             
         except Exception as e:
