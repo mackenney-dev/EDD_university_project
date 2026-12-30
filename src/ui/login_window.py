@@ -1,5 +1,5 @@
 """
-Ventana de login unificada para ChileAutos
+Ventana de login unificada para la concesionaria
 """
 
 import tkinter as tk

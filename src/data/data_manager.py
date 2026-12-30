@@ -54,16 +54,16 @@ class DataManager:
         
         # Crear empleados
         empleados_ejemplo = [
-            Empleado("2001", "Ana", "Martínez", "ana.martinez@chileautos.cl", "+56999887766", "Vendedor Senior"),
-            Empleado("2002", "Luis", "Fernández", "luis.fernandez@chileautos.cl", "+56988776655", "Vendedor"),
-            Empleado("2003", "Patricia", "Silva", "patricia.silva@chileautos.cl", "+56977665544", "Vendedor")
+            Empleado("2001", "Ana", "Martínez", "ana.martinez@example.com", "+56999887766", "Vendedor Senior"),
+            Empleado("2002", "Luis", "Fernández", "luis.fernandez@example.com", "+56988776655", "Vendedor"),
+            Empleado("2003", "Patricia", "Silva", "patricia.silva@example.com", "+56977665544", "Vendedor")
         ]
         
         for empleado in empleados_ejemplo:
             self.concesionaria.agregar_empleado(empleado)
         
         # Crear administradores
-        admin_ejemplo = Administrador("3001", "Roberto", "Mendoza", "roberto.mendoza@chileautos.cl", "+56966554433", "completo")
+        admin_ejemplo = Administrador("3001", "Roberto", "Mendoza", "roberto.mendoza@example.com", "+56966554433", "completo")
         self.concesionaria.agregar_administrador(admin_ejemplo)
         
         # Crear vehículos

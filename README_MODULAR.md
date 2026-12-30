@@ -1,8 +1,8 @@
-# ChileAutos - Sistema Modular Refactorizado
+# Concesionaria - Sistema Modular Refactorizado
 
 ## 🚀 Descripción General
 
-ChileAutos es un sistema de gestión completo para concesionarias de vehículos desarrollado en Python con Tkinter. Esta versión refactorizada implementa una arquitectura modular avanzada con soporte para Parquet, análisis de búsqueda y comparación de rendimiento.
+Este es un sistema de gestión completo para concesionarias de vehículos desarrollado en Python con Tkinter. Esta versión refactorizada implementa una arquitectura modular avanzada con soporte para Parquet, análisis de búsqueda y comparación de rendimiento.
 
 ## ✨ Nuevas Características
 
@@ -35,7 +35,7 @@ ChileAutos es un sistema de gestión completo para concesionarias de vehículos 
 ## 📁 Estructura del Proyecto
 
 ```
-chileautos/
+concesionaria/
 ├── main_modular.py              # Sistema principal refactorizado
 ├── test_modular_system.py       # Script de pruebas del sistema
 ├── main_compact.py              # Sistema original (legacy)
@@ -436,7 +436,7 @@ Este proyecto está bajo la licencia MIT. Ver el archivo LICENSE para más detal
 
 ---
 
-**ChileAutos - Sistema Modular**  
+**Concesionaria - Sistema Modular**  
 *Desarrollado con ❤️ en Python*  
 *Versión: 2.0 - Refactorizada*  
 *Fecha: 2024* 

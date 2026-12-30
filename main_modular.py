@@ -1,5 +1,5 @@
 """
-ChileAutos - Sistema Modular de Concesionaria
+Sistema Modular de Concesionaria
 Versión Refactorizada con Parquet y Análisis de Búsqueda
 """
 
@@ -18,9 +18,9 @@ from src.data.search_engine import HashSearchEngine
 from src.data.search_analyzer import SearchAnalyzer
 from src.ui.login_window import LoginWindow
 
-class ChileAutosModular:
+class ConcesionariaModular:
     """
-    Sistema principal modular de ChileAutos con funcionalidades avanzadas.
+    Sistema principal modular de la concesionaria con funcionalidades avanzadas.
     
     Este sistema implementa:
     - Gestión dual de datos (CSV y Parquet)
@@ -33,7 +33,7 @@ class ChileAutosModular:
     def __init__(self):
         """Inicializa el sistema modular"""
         self.root = tk.Tk()
-        self.root.title("ChileAutos - Sistema Modular")
+        self.root.title("Concesionaria - Sistema Modular")
         self.root.geometry("1200x800")
         self.root.configure(bg='#f0f0f0')
         
@@ -84,7 +84,7 @@ class ChileAutosModular:
         # Título principal
         title_label = tk.Label(
             main_frame,
-            text="ChileAutos - Sistema Modular",
+            text="Concesionaria - Sistema Modular",
             font=('Segoe UI', 24, 'bold'),
             fg='white',
             bg='#2c3e50'
@@ -400,8 +400,8 @@ RECOMENDACIONES:
 def main():
     """Función principal"""
     try:
-        print("Iniciando ChileAutos - Sistema Modular...")
-        app = ChileAutosModular()
+        print("Iniciando Sistema Modular...")
+        app = ConcesionariaModular()
         app.run()
     except Exception as e:
         print(f"Error iniciando aplicación: {e}")

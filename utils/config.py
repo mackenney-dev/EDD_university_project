@@ -1,5 +1,5 @@
 """
-Configuración global de la aplicación ChileAutos
+Configuración global de la aplicación
 """
 
 class Config:
@@ -42,7 +42,7 @@ class Config:
         self.image_path = "assets/images/"
         
         # Configuración de la aplicación
-        self.app_name = "ChileAutos"
+        self.app_name = "Concesionaria"
         self.version = "1.0.0"
         
     def get_color(self, color_name):

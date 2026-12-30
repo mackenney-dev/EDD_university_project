@@ -1,5 +1,5 @@
 """
-Script de prueba para el sistema modular de ChileAutos
+Script de prueba para el sistema modular de la concesionaria
 Demuestra las funcionalidades mejoradas incluyendo:
 - Migración a Parquet
 - Análisis de búsqueda

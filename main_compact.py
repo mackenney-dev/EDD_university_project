@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ChileAutos - Sistema de Concesionaria de Vehículos
+Sistema de Concesionaria de Vehículos
 Archivo principal que orquesta la aplicación
 """
 
@@ -28,7 +28,7 @@ def main():
         
         # Crear ventana principal
         root = tk.Tk()
-        root.title("ChileAutos - Sistema de Concesionaria")
+        root.title("Sistema de Concesionaria")
         root.geometry("1200x800")
         root.configure(bg=config.get_color("background"))
         root.eval('tk::PlaceWindow . center')

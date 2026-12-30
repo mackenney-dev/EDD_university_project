@@ -1,4 +1,4 @@
-# ChileAutos
+# Car Dealership Manager
 
 A desktop app for a car dealership, built for a university data structures course. It includes a search engine that indexes vehicles in hash tables and compares that with linear search. The app is in Spanish.
 
@@ -8,7 +8,7 @@ A desktop app for a car dealership, built for a university data structures cours
 - **Employees** sell vehicles and follow their sales and commissions.
 - **Administrators** get a dashboard with key figures, charts and queries.
 
-The sample data is generated. The files hold 30,000 vehicles, 500 users and 10,000 transactions. The app loads the first 1,000 vehicles and 2,000 transactions to stay quick.
+The sample data is generated, and no real company is involved. The files hold 30,000 vehicles, 500 users and 10,000 transactions. The app loads the first 1,000 vehicles and 2,000 transactions to stay quick.
 
 ## Run it
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Script para generar un dataset grande para ChileAutos
+Script para generar un dataset grande para la concesionaria
 Genera: 30,000 vehículos, 500 usuarios, 10,000 transacciones
 """
 
@@ -19,7 +19,7 @@ from models.vehiculo import Automovil, Motocicleta, Camion
 from models.transaccion import Transaccion
 
 class LargeDatasetGenerator:
-    """Generador de datasets grandes para ChileAutos"""
+    """Generador de datasets grandes para la concesionaria"""
     
     def __init__(self):
         """Inicializa el generador"""
@@ -122,7 +122,7 @@ class LargeDatasetGenerator:
             id_persona = f"2{str(i+1).zfill(3)}"
             nombre = random.choice(self.nombres)
             apellido = random.choice(self.apellidos)
-            email = f"{nombre.lower()}.{apellido.lower()}@chileautos.cl"
+            email = f"{nombre.lower()}.{apellido.lower()}@example.com"
             telefono = f"+569{random.randint(10000000, 99999999)}"
             cargo = random.choice(cargos)
             salario = random.uniform(500000, 1500000)
@@ -136,7 +136,7 @@ class LargeDatasetGenerator:
             id_persona = f"3{str(i+1).zfill(3)}"
             nombre = random.choice(self.nombres)
             apellido = random.choice(self.apellidos)
-            email = f"{nombre.lower()}.{apellido.lower()}@chileautos.cl"
+            email = f"{nombre.lower()}.{apellido.lower()}@example.com"
             telefono = f"+569{random.randint(10000000, 99999999)}"
             nivel_acceso = random.choice(["completo", "intermedio", "básico"])
             
@@ -312,7 +312,7 @@ class LargeDatasetGenerator:
     
     def generar_dataset_completo(self):
         """Genera el dataset completo"""
-        print("🚀 Iniciando generación de dataset grande para ChileAutos...")
+        print("🚀 Iniciando generación de dataset grande para la concesionaria...")
         print("=" * 60)
         
         # Generar usuarios

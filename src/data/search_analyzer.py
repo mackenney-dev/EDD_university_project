@@ -1,5 +1,5 @@
 """
-Analizador de rendimiento de búsqueda para ChileAutos
+Analizador de rendimiento de búsqueda para la concesionaria
 """
 
 import time

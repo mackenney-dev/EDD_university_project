@@ -1,5 +1,5 @@
 """
-Ventana principal de ChileAutos
+Ventana principal de la concesionaria
 """
 
 import tkinter as tk

@@ -93,7 +93,7 @@ class AdminWindow:
         # Título
         title_label = tk.Label(
             dashboard_main,
-            text="Dashboard de Administración - ChileAutos",
+            text="Dashboard de Administración",
             font=('Segoe UI', 24, 'bold'),
             fg=self.config.get_color("primary"),
             bg=self.config.get_color("background")

@@ -1,4 +1,4 @@
-# Demo - ChileAutos Sistema de Concesionaria
+# Demo - Sistema de Concesionaria
 
 ## 🚀 Inicio Rápido
 
